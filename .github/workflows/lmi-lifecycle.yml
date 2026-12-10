@@ -82,7 +82,7 @@ jobs:
           path: .conformance
           persist-credentials: false
       # uv supplies Python on the CodeBuild Amazon Linux image and on Ubuntu.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: '3.14'
           activate-environment: true
@@ -147,7 +147,7 @@ jobs:
           path: .conformance
           persist-credentials: false
       # uv supplies Python on the CodeBuild Amazon Linux image and on Ubuntu.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: '3.14'
           activate-environment: true
@@ -172,7 +172,7 @@ jobs:
       - name: Build SDK checkout
         timeout-minutes: 5
         run: bash "$LMI_SDK_SCRIPT" build
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.TEST_ROLE_ARN }}
           role-session-name: shared-lmi-e2e
@@ -191,7 +191,7 @@ jobs:
             exit 1
           fi
       - name: Refresh credentials for cloud assertions
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.TEST_ROLE_ARN }}
           role-session-name: shared-lmi-assertions
@@ -211,7 +211,7 @@ jobs:
           fi
       - name: Refresh credentials for evidence and cleanup
         if: always() && steps.deployment.outputs.present == 'true'
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.TEST_ROLE_ARN }}
           role-session-name: shared-lmi-cleanup
