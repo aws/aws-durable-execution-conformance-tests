@@ -1,0 +1,79 @@
+---
+# 13.6: DAG ordering-only dependency
+# Plan task: T4
+description: DAG after dependencies order tasks without adding callback values
+optional: true
+handler: |
+  Register a DAG named "ordering". The "first" step returns 1. The "second" step
+  has no data dependencies, calls after(first), and returns 2. The second step's
+  callback must use the no-deps callback shape. Return the standard summary.
+invocations: |
+  - second becomes ready only after first reaches a terminal state. The ordering
+    edge does not add first to second's resolved deps. Both tasks succeed.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      first: SUCCEEDED
+      second: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    values:
+      first: 1
+      second: 2
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: ordering
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${FIRST}
+    Name: first
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 4
+    Id: ${FIRST}
+    Name: first
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '1'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${SECOND}
+    Name: second
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 6
+    Id: ${SECOND}
+    Name: second
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '2'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 7
+    Id: ${DAG}
+    Name: ordering
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 8
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

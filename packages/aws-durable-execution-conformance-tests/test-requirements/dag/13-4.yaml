@@ -1,0 +1,63 @@
+---
+# 13.4: DAG task IDs are stable with fast then slow completion
+# Plan task: T3
+# Cross-run pair: compare task IDs with 13-3
+description: DAG task IDs are name-based when the fast task completes last
+optional: true
+handler: |
+  Use the same DAG shape and task names as 13-3. Set the slow wait to 1 second and
+  the fast wait to 2 seconds. Keep registration order unchanged. Return the
+  standard summary.
+invocations: |
+  - The slow wait still starts before the fast wait. The fast wait completes last
+    in this scenario. The downstream steps run in the opposite completion order
+    from 13-3. The DAG returns ALL_COMPLETED.
+  - The cross-run check compares Id for every task name with 13-3. A different ID
+    for an equal task name fails the check.
+AsyncInvoke: true
+Input:
+  slowSeconds: 1
+  fastSeconds: 2
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      slow: SUCCEEDED
+      fast: SUCCEEDED
+      after_slow: SUCCEEDED
+      after_fast: SUCCEEDED
+      merge: SUCCEEDED
+    counts: [5, 0, 0, 5]
+    values:
+      merge: merged
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: stable_ids
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: WaitStarted
+    SubType: Wait
+    EventId: 3
+    Id: ${SLOW}
+    Name: slow
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    WaitStartedDetails:
+      Duration: 1
+  - EventType: WaitStarted
+    SubType: Wait
+    EventId: 4
+    Id: ${FAST}
+    Name: fast
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    WaitStartedDetails:
+      Duration: 2
+  - EventType: InvocationCompleted
+    EventId: 5
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

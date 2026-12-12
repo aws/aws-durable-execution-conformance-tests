@@ -1,0 +1,90 @@
+---
+# 13.12: DAG invoke task
+# Plan task: T6
+description: DAG invoke task suspends and returns the target function result
+optional: true
+handler: |
+  Register a DAG named "invokedag". call is an invoke task that invokes the
+  template's echo target function with the input string. finish depends on call
+  and returns the invoked value. Return the standard summary with both values.
+invocations: |
+  - The first invocation checkpoints ChainedInvokeStarted and suspends. The echo
+    target returns the input. Replay checkpoints ChainedInvokeSucceeded. finish
+    then runs. The DAG returns ALL_COMPLETED.
+AsyncInvoke: true
+Variables:
+  INPUT_1: ${GEN_STR:8}
+Input: ${INPUT_1}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      call: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    values:
+      call: ${INPUT_1}
+      finish: ${INPUT_1}
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: invokedag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ChainedInvokeStarted
+    EventId: 3
+    Id: ${CALL}
+    Name: call
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ChainedInvokeStartedDetails:
+      FunctionName: '*'
+      Input:
+        Payload: '"${INPUT_1}"'
+      ExecutedVersion: '*'
+      DurableExecutionArn: '*'
+  - EventType: InvocationCompleted
+    EventId: 4
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}
+  - EventType: ChainedInvokeSucceeded
+    EventId: 5
+    Id: ${CALL}
+    Name: call
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ChainedInvokeSucceededDetails:
+      Result:
+        Payload: '"${INPUT_1}"'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 6
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 7
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"${INPUT_1}"'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 8
+    Id: ${DAG}
+    Name: invokedag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 9
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

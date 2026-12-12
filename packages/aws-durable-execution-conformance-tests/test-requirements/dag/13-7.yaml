@@ -1,0 +1,37 @@
+---
+# 13.7: Empty DAG
+# Plan task: T4
+description: Empty DAG returns ALL_COMPLETED with zero counts
+optional: true
+handler: |
+  Register a DAG named "empty" with no tasks. Return the standard summary. The
+  statuses object and counts must show that no task was registered.
+invocations: |
+  - The DAG container starts and immediately succeeds. It has no child task
+    operations. The result has reason ALL_COMPLETED and all counts are zero.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses: {}
+    counts: [0, 0, 0, 0]
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: empty
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 3
+    Id: ${DAG}
+    Name: empty
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 4
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

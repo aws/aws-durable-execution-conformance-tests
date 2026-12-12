@@ -1,0 +1,147 @@
+---
+# 13.16: DAG parallel task
+# Plan task: T7
+description: DAG parallel task runs native branches under the task container
+optional: true
+handler: |
+  Register a DAG named "paralleldag". fan is a parallel task with branches named
+  "left" and "right" and maxConcurrency 1. Each branch runs one step. left
+  returns "L" and right returns "R". finish depends on fan, verifies the ordered
+  results are ["L", "R"], and returns "done". Return the standard summary with
+  the finish value.
+invocations: |
+  - The parallel task records a Parallel container under the DAG. Each branch has
+    a ParallelBranch container under the parallel task. left runs before right
+    because maxConcurrency is 1. finish runs after both branches.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      fan: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    values:
+      finish: done
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: paralleldag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: Parallel
+    EventId: 3
+    Id: ${FAN}
+    Name: fan
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: ParallelBranch
+    EventId: 4
+    Id: ${LEFT}
+    Name: left
+    ParentId: ${FAN}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${LEFT_STEP}
+    ParentId: ${LEFT}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 6
+    Id: ${LEFT_STEP}
+    ParentId: ${LEFT}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"L"'
+  - EventType: ContextSucceeded
+    SubType: ParallelBranch
+    EventId: 7
+    Id: ${LEFT}
+    Name: left
+    ParentId: ${FAN}
+    EventTimestamp: '*'
+    ContextSucceededDetails:
+      Result:
+        Payload: '"L"'
+  - EventType: ContextStarted
+    SubType: ParallelBranch
+    EventId: 8
+    Id: ${RIGHT}
+    Name: right
+    ParentId: ${FAN}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 9
+    Id: ${RIGHT_STEP}
+    ParentId: ${RIGHT}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 10
+    Id: ${RIGHT_STEP}
+    ParentId: ${RIGHT}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"R"'
+  - EventType: ContextSucceeded
+    SubType: ParallelBranch
+    EventId: 11
+    Id: ${RIGHT}
+    Name: right
+    ParentId: ${FAN}
+    EventTimestamp: '*'
+    ContextSucceededDetails:
+      Result:
+        Payload: '"R"'
+  - EventType: ContextSucceeded
+    SubType: Parallel
+    EventId: 12
+    Id: ${FAN}
+    Name: fan
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 13
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 14
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"done"'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 15
+    Id: ${DAG}
+    Name: paralleldag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 16
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

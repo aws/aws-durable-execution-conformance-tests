@@ -1,0 +1,140 @@
+---
+# 13.17: DAG callback task two-level shape
+# Plan task: T8
+description: DAG callback task uses the native callback container shape
+optional: true
+handler: |
+  Register a DAG named "callbackdag". approval is a callback task. Its submitter
+  sends the callback ID to the external system. finish depends on approval and
+  returns the callback payload. Return the standard summary with both values.
+invocations: |
+  - The callback task records an outer Context with SubType Callback under the
+    DAG. It holds a WaitForCallback context with the same task name. The inner
+    context holds CallbackStarted and the submitter step. The invocation then
+    suspends. The external system completes the callback with success.
+  - Replay records CallbackSucceeded, completes the inner and outer contexts,
+    runs finish, and returns ALL_COMPLETED.
+AsyncInvoke: true
+Variables:
+  CB_PAYLOAD: ${GEN_STR:12}
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      approval: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    values:
+      approval: ${CB_PAYLOAD}
+      finish: ${CB_PAYLOAD}
+CallbackActions:
+  - CallbackName: '*'
+    Operation: success
+    Payload: ${CB_PAYLOAD}
+    Delay: 1
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: callbackdag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: Callback
+    EventId: 3
+    Id: ${APPROVAL_OUTER}
+    Name: approval
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: WaitForCallback
+    EventId: 4
+    Id: ${APPROVAL_INNER}
+    Name: approval
+    ParentId: ${APPROVAL_OUTER}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: CallbackStarted
+    SubType: Callback
+    EventId: 5
+    Id: ${CALLBACK}
+    ParentId: ${APPROVAL_INNER}
+    EventTimestamp: '*'
+    CallbackStartedDetails:
+      CallbackId: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 6
+    Id: ${SUBMITTER}
+    ParentId: ${APPROVAL_INNER}
+    EventTimestamp: '*'
+    StepStartedDetails: '*'
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 7
+    Id: ${SUBMITTER}
+    ParentId: ${APPROVAL_INNER}
+    EventTimestamp: '*'
+    StepSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 8
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}
+  - EventType: CallbackSucceeded
+    SubType: Callback
+    EventId: 9
+    Id: ${CALLBACK}
+    ParentId: ${APPROVAL_INNER}
+    EventTimestamp: '*'
+    CallbackSucceededDetails:
+      Result:
+        Payload: '"${CB_PAYLOAD}"'
+  - EventType: ContextSucceeded
+    SubType: WaitForCallback
+    EventId: 10
+    Id: ${APPROVAL_INNER}
+    Name: approval
+    ParentId: ${APPROVAL_OUTER}
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: ContextSucceeded
+    SubType: Callback
+    EventId: 11
+    Id: ${APPROVAL_OUTER}
+    Name: approval
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 12
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 13
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"${CB_PAYLOAD}"'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 14
+    Id: ${DAG}
+    Name: callbackdag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 15
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

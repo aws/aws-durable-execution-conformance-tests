@@ -1,0 +1,97 @@
+---
+# 13.2: DAG drains independent tasks after a failure
+# Plan task: T3
+description: DAG drains independent tasks after a failure and returns COMPLETED_WITH_FAILURES
+optional: true
+handler: |
+  Register a DAG named "drain" with maxConcurrency 1 and three independent step
+  tasks. Configure every step with retries disabled. "source" fails with a fixed
+  error. "audit_one" and "audit_two" succeed and return 1 and 2. Return the
+  standard summary with values for the two successful tasks.
+invocations: |
+  - source fails after one attempt. The scheduler still runs audit_one and
+    audit_two. The DAG container succeeds and returns COMPLETED_WITH_FAILURES.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: COMPLETED_WITH_FAILURES
+    statuses:
+      source: FAILED
+      audit_one: SUCCEEDED
+      audit_two: SUCCEEDED
+    counts: [2, 1, 0, 3]
+    values:
+      audit_one: 1
+      audit_two: 2
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: drain
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${SOURCE}
+    Name: source
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepFailed
+    SubType: Step
+    EventId: 4
+    Id: ${SOURCE}
+    Name: source
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepFailedDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${AUDIT_ONE}
+    Name: audit_one
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 6
+    Id: ${AUDIT_ONE}
+    Name: audit_one
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '1'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 7
+    Id: ${AUDIT_TWO}
+    Name: audit_two
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 8
+    Id: ${AUDIT_TWO}
+    Name: audit_two
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '2'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 9
+    Id: ${DAG}
+    Name: drain
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 10
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

@@ -1,0 +1,62 @@
+---
+# 13.22: DAG early completion with a custom predicate
+# Plan task: T10
+description: DAG shouldComplete stops scheduling with a custom success reason
+optional: true
+handler: |
+  Register a DAG named "earlycustom" with maxConcurrency 1. first is a step that
+  returns "first". never_one and never_two must not start. Configure
+  completionConfig.shouldComplete to continue at the initial zero-progress
+  snapshot and to complete with a SUCCEEDED outcome when successCount is at
+  least 1. Return the standard summary.
+invocations: |
+  - The predicate first sees zero completed tasks and continues. first succeeds.
+    The predicate then completes the DAG with CUSTOM_COMPLETION_SUCCEEDED. The
+    scheduler starts neither remaining task.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: CUSTOM_COMPLETION_SUCCEEDED
+    statuses:
+      first: SUCCEEDED
+    counts: [1, 0, 0, 3]
+    values:
+      first: first
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: earlycustom
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${FIRST}
+    Name: first
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 4
+    Id: ${FIRST}
+    Name: first
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"first"'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 5
+    Id: ${DAG}
+    Name: earlycustom
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 6
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

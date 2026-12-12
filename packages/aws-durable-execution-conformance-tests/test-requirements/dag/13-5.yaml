@@ -1,0 +1,84 @@
+---
+# 13.5: DAG concurrent suspend with inverted readiness
+# Plan task: T3
+description: DAG task IDs survive concurrent waits that become ready in reverse order
+optional: true
+handler: |
+  Register a DAG named "inverted" with maxConcurrency 4. A root step returns 1.
+  A slow wait of 2 seconds and a fast wait of 1 second depend on root. Register
+  slow before fast. after_slow depends on slow and returns "slow". after_fast
+  depends on fast and returns "fast". merge depends on after_slow and after_fast
+  and returns "merged". Return the standard summary.
+invocations: |
+  - The first invocation runs root, starts both waits, and suspends.
+  - The fast wait becomes ready first on resume. after_fast runs before the slow
+    wait finishes. The slow wait then finishes and after_slow runs. This inverts
+    readiness relative to registration order. A completion-order ID scheme can
+    pass a single-run diamond and still fail this replay.
+  - merge runs after both branches. The DAG returns ALL_COMPLETED.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      root: SUCCEEDED
+      slow: SUCCEEDED
+      fast: SUCCEEDED
+      after_slow: SUCCEEDED
+      after_fast: SUCCEEDED
+      merge: SUCCEEDED
+    counts: [6, 0, 0, 6]
+    values:
+      after_slow: slow
+      after_fast: fast
+      merge: merged
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: inverted
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${ROOT}
+    Name: root
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 4
+    Id: ${ROOT}
+    Name: root
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '1'
+  - EventType: WaitStarted
+    SubType: Wait
+    EventId: 5
+    Id: ${SLOW}
+    Name: slow
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    WaitStartedDetails:
+      Duration: 2
+  - EventType: WaitStarted
+    SubType: Wait
+    EventId: 6
+    Id: ${FAST}
+    Name: fast
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    WaitStartedDetails:
+      Duration: 1
+  - EventType: InvocationCompleted
+    EventId: 7
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

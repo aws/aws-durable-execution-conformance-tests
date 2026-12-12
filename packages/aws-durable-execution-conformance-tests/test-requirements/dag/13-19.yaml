@@ -1,0 +1,38 @@
+---
+# 13.19: DAG early completion with minSuccessful
+# Plan task: T10
+description: DAG minSuccessful preserves STARTED and never-started outcomes on replay
+optional: true
+handler: |
+  Register a DAG named "earlymin" with maxConcurrency 2 and completionConfig
+  minSuccessful 1. quick is a step that returns "quick". timer is a 60-second
+  wait. never is a step that must not start. Return the standard summary after a
+  1-second wait outside the DAG. The timer task is already running when quick
+  completes, so its status is STARTED. never has no outcome.
+invocations: |
+  - quick and timer start. quick succeeds and meets minSuccessful. The scheduler
+    starts no new task. The DAG result records timer as STARTED and omits never.
+    The handler waits outside the DAG and suspends.
+  - Replay returns the same DAG result, including the same STARTED set and the
+    same omitted task. The completion reason remains MIN_SUCCESSFUL_REACHED.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: MIN_SUCCESSFUL_REACHED
+    statuses:
+      quick: SUCCEEDED
+      timer: STARTED
+    counts: [1, 0, 0, 3]
+    started: [timer]
+    values:
+      quick: quick
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: earlymin
+    EventTimestamp: '*'
+    ContextStartedDetails: {}

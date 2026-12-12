@@ -1,0 +1,36 @@
+---
+# 13.25: DAG step retry
+# Plan task: T3
+description: DAG step task uses its native retry policy and passes the result downstream
+optional: true
+handler: |
+  Register a DAG named "retrydag" with maxConcurrency 1. flaky is a step that
+  fails on its first two attempts and returns "ok" on the third. Configure a
+  retry policy that allows exactly three attempts with the shortest delay the
+  SDK accepts. finish depends on flaky and returns "done". Return the standard
+  summary with both values.
+invocations: |
+  - flaky records two failed attempts and then succeeds. The retry behavior is
+    the native step behavior, not a DAG retry wrapper. finish receives "ok" and
+    returns "done". The DAG returns ALL_COMPLETED.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      flaky: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    values:
+      flaky: ok
+      finish: done
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: retrydag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}

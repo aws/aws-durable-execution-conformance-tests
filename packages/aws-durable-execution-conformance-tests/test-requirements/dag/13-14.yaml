@@ -1,0 +1,96 @@
+---
+# 13.14: DAG child-context task
+# Plan task: T7
+description: DAG child-context task keeps its native container and returns its result
+optional: true
+handler: |
+  Register a DAG named "childdag". child is a runInChildContext task. Its body
+  runs one step that returns 42 and returns that step result. finish depends on
+  child and returns 42. Return the standard summary with both values.
+invocations: |
+  - The child task records ContextStarted with SubType RunInChildContext directly
+    under the DAG. Its inner step has the child container as ParentId. The child
+    container then succeeds, finish runs, and the DAG returns ALL_COMPLETED.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      child: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    values:
+      child: 42
+      finish: 42
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: childdag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: RunInChildContext
+    EventId: 3
+    Id: ${CHILD}
+    Name: child
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 4
+    Id: ${INNER_STEP}
+    ParentId: ${CHILD}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 5
+    Id: ${INNER_STEP}
+    ParentId: ${CHILD}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '42'
+  - EventType: ContextSucceeded
+    SubType: RunInChildContext
+    EventId: 6
+    Id: ${CHILD}
+    Name: child
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextSucceededDetails:
+      Result:
+        Payload: '42'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 7
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 8
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '42'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 9
+    Id: ${DAG}
+    Name: childdag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 10
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}
