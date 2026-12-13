@@ -981,6 +981,14 @@ def _execution_data(description_data: dict[str, Any]) -> list[dict[str, Any]]:
     for index, entry in enumerate(raw_executions):
         if not isinstance(entry, dict):
             raise ValueError(f"Executions[{index}] must be a mapping")
+        for key in entry:
+            if key not in _EXECUTION_FIELDS:
+                message = (
+                    f"Executions[{index}] has unsupported key {key!r}. Allowed keys: {', '.join(_EXECUTION_FIELDS)}."
+                )
+                if key in ("Variables", "optional"):
+                    message += " Variables and optional belong at the requirement level."
+                raise ValueError(message)
         executions.append({**defaults, **entry})
     return executions
 

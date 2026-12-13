@@ -155,11 +155,11 @@ error names the placeholder and shows both values. Use different placeholder
 names for values that may differ between executions.
 
 An execution entry accepts `Input`, `ExpectedExecutionHistory`, `ExpectedResult`,
-`ExpectedLogs`, `CallbackActions`, `AsyncInvoke`, and `AsyncConfig`. A top-level
-field of the same name applies to every entry. The entry overrides it.
-`Variables` and `optional` apply to the whole requirement. A requirement passes
-only when every execution passes. With `optional: true`, a failure reports
-`OPTIONAL_FAILED`.
+`ExpectedLogs`, `CallbackActions`, `AsyncInvoke`, and `AsyncConfig`. Any other
+key is an error. A top-level field of the same name applies to every entry. The
+entry overrides it. `Variables` and `optional` apply to the whole requirement,
+so set them at the requirement level. A requirement passes only when every
+execution passes. With `optional: true`, a failure reports `OPTIONAL_FAILED`.
 
 A suite can define a validation hook. The hook receives one execution's ARN,
 timing, and history. So a suite with a validation hook rejects a requirement

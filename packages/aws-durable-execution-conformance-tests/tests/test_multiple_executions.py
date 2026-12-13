@@ -51,6 +51,11 @@ def _expected_history() -> list[dict[str, Any]]:
     return [{"EventId": 2, "EventType": "ContextStarted", "Id": "${TASK}"}]
 
 
+_ALLOWED_EXECUTION_KEYS = (
+    "AsyncInvoke, AsyncConfig, CallbackActions, ExpectedExecutionHistory, ExpectedLogs, ExpectedResult, Input"
+)
+
+
 def _write_requirement(tmp_path: Path, data: dict[str, Any], name: str = "test-1.yaml") -> Path:
     path = tmp_path / name
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
@@ -210,6 +215,56 @@ def test_invalid_executions_fail_without_invoking(
     assert not result.passed
     assert "Executions" in result.errors[0]
     invoke.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("entry", "bad_key", "requirement_level"),
+    [
+        ({"Variables": {"RUN_ID": "value"}}, "Variables", True),
+        ({"optional": True}, "optional", True),
+        ({"ExpectedHistory": []}, "ExpectedHistory", False),
+    ],
+)
+def test_execution_entry_with_unsupported_key_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    entry: dict[str, Any],
+    bad_key: str,
+    requirement_level: bool,
+) -> None:
+    requirement = _write_requirement(tmp_path, {"Executions": [entry]})
+
+    result, invoker = _validate(monkeypatch, tmp_path, requirement, {})
+
+    expected = f"Executions[0] has unsupported key {bad_key!r}. Allowed keys: {_ALLOWED_EXECUTION_KEYS}."
+    if requirement_level:
+        expected += " Variables and optional belong at the requirement level."
+    assert not result.passed
+    assert result.errors == [expected]
+    invoker.invoke.assert_not_called()
+
+
+def test_execution_entry_with_supported_keys_passes(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    histories = {"arn:one": {"Events": [{"EventId": 2, "EventType": "ContextStarted", "Id": "task-1"}]}}
+    requirement = _write_requirement(
+        tmp_path,
+        {
+            "Executions": [
+                {
+                    "Input": {"order": "first"},
+                    "ExpectedExecutionHistory": _expected_history(),
+                }
+            ],
+        },
+    )
+
+    result, invoker = _validate(monkeypatch, tmp_path, requirement, histories)
+
+    assert result.passed, result.errors
+    assert invoker.invoke.call_count == 1
 
 
 def test_optional_multi_execution_failure_stays_optional(
