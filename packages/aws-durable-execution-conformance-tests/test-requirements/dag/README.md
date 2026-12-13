@@ -63,11 +63,17 @@ Use this sequence for each requirement:
    `TestingMetadata.NotImplemented` list in that SDK's own template. Remove the
    declaration when its handler is ready. This is the per-SDK transition
    mechanism.
-6. Add `--fail-on failed+uncovered` to the SDK's conformance job. The JS, Python,
-   Java, and Go workflows in `.github/workflows/conformance-tests.yml` pass
-   `--suite <suite>` and omit `--fail-on`, so the runner uses the default
-   `failed`. Rust's `scripts/conformance.sh` does the same. Under `failed`, a
-   non-optional `UNCOVERED` does not block.
+6. Add `--fail-on failed+uncovered` only to the DAG suite's runner call. Every
+   SDK runs one runner call per suite. The JS, Python, Java, and Go workflows in
+   `.github/workflows/conformance-tests.yml` run one matrix job per suite. Each
+   job calls the runner once with `--suite ${{ matrix.suite }}`. Add the flag in
+   that call only when `${{ matrix.suite }}` is `dag`. Rust's
+   `scripts/conformance.sh` loops over `SUITES` and calls the runner once per
+   suite. Add the flag only to the `dag` iteration. Every other suite call omits
+   `--fail-on` and keeps the default `failed` policy. Under `failed`, a
+   non-optional `UNCOVERED` does not block, so existing gaps in the `parallel`
+   and `plugin` suites do not fail CI. If an SDK later runs all suites in one
+   runner call, split the DAG suite into its own call before adding the flag.
 7. Keep at least one DAG handler in the SDK's `template_dag.yaml`. The runner
    exits 0 before it builds a report when the selected suite has no handler in
    the template (`app.py:338-342`). The `--fail-on` policy cannot catch that
