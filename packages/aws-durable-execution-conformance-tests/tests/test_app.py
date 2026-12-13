@@ -29,7 +29,11 @@ from aws_durable_execution_conformance_tests.config import (
     DEFAULT_MAX_WORKERS,
     DEFAULT_REGION,
 )
-from aws_durable_execution_conformance_tests.extensions import RequirementCase, RequirementSuite
+from aws_durable_execution_conformance_tests.extensions import (
+    ExtensionRegistry,
+    RequirementCase,
+    RequirementSuite,
+)
 from aws_durable_execution_conformance_tests.report import ReportStatus
 from aws_durable_execution_conformance_tests.sam import InvocationResult, Invoker
 from aws_durable_execution_conformance_tests.validate import DescriptionResult
@@ -437,3 +441,162 @@ def test_multi_execution_optional_failure_reports_optional_failed(
     assert result.passed is False
     assert result.optional is True
     assert _status_for_result(result) is ReportStatus.OPTIONAL_FAILED
+
+
+def test_multi_execution_requirement_with_validation_hook_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    requirement = tmp_path / "test-1.yaml"
+    requirement.write_text(
+        yaml.safe_dump({"Executions": [{"Input": {"order": "first"}}, {"Input": {"order": "second"}}]}),
+        encoding="utf-8",
+    )
+    hook = Mock(return_value=[])
+    suite = RequirementSuite(name="test", root=tmp_path, validation_hook=hook)
+    requirements = {"test-1": RequirementCase("test-1", requirement, suite)}
+    invoker = Invoker(stack_name="test-stack")
+    invoke = Mock()
+    monkeypatch.setattr(invoker, "invoke", invoke)
+
+    result = _validate_test_description(
+        "TestFunction",
+        "test-1",
+        requirements=requirements,
+        invoker=invoker,
+        tmp_dir=str(tmp_path),
+        args=argparse.Namespace(
+            region="us-west-2",
+            language="python",
+            history_dir=str(tmp_path / "history"),
+            log_poll_timeout=DEFAULT_LOG_POLL_TIMEOUT_SECONDS,
+        ),
+        aws_clients=AwsClients({"lambda": object()}),
+    )
+
+    assert result.passed is False
+    assert "Executions" in result.errors[0]
+    assert "validation hook" in result.errors[0]
+    invoke.assert_not_called()
+    hook.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("actual_id", "optional", "fail_on", "expected_status", "expected_exit"),
+    [
+        ("task-1", False, "failed", "PASSED", 0),
+        ("other", False, "failed", "FAILED", 1),
+        ("other", True, "failed", "OPTIONAL_FAILED", 0),
+        ("task-1", False, "failed+uncovered", "PASSED", 1),
+    ],
+)
+def test_multi_execution_report_integration(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    actual_id: str,
+    optional: bool,
+    fail_on: str,
+    expected_status: str,
+    expected_exit: int,
+) -> None:
+    requirements_dir = tmp_path / "requirements"
+    requirements_dir.mkdir()
+    expected_history = [{"EventId": 2, "EventType": "ContextStarted", "Id": "task-1"}]
+    for description_id in ("test-1", "test-2", "test-3"):
+        requirement = {
+            "description": f"Requirement {description_id}",
+            "Executions": [
+                {"ExpectedExecutionHistory": expected_history},
+                {"ExpectedExecutionHistory": expected_history},
+            ],
+        }
+        if description_id == "test-1":
+            requirement["optional"] = optional
+        (requirements_dir / f"{description_id}.yaml").write_text(
+            yaml.safe_dump(requirement),
+            encoding="utf-8",
+        )
+
+    template = tmp_path / "template.yaml"
+    template.write_text(
+        yaml.safe_dump(
+            {
+                "Resources": {
+                    "TestFunction": {
+                        "Type": "AWS::Serverless::Function",
+                        "TestingMetadata": {
+                            "TestDescription": ["test-1"],
+                            "NotImplemented": [
+                                {"id": "test-2", "reason": "declared gap"},
+                            ],
+                        },
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    suite = RequirementSuite(name="test", root=requirements_dir)
+    registry = ExtensionRegistry(extensions=(), suites={"test": suite})
+    args = parse_args(
+        [
+            "--template",
+            str(template),
+            "--language",
+            "python",
+            "--history-dir",
+            str(tmp_path / "history"),
+            "--report",
+            "json",
+            "--report-file",
+            str(tmp_path / "report"),
+            "--fail-on",
+            fail_on,
+        ],
+        extension_registry=registry,
+    )
+    lambda_client = _ExecutionHistoryClient([actual_id, actual_id])
+    monkeypatch.setattr(
+        AwsClients,
+        "create",
+        Mock(
+            return_value=AwsClients(
+                {
+                    "lambda": lambda_client,
+                    "cloudformation": object(),
+                    "logs": object(),
+                }
+            )
+        ),
+    )
+    invocations = [
+        InvocationResult(
+            success=True,
+            command="invoke",
+            output=json.dumps({"DurableExecutionArn": arn}),
+            stderr="",
+            function_name="TestFunction",
+        )
+        for arn in ("arn:one", "arn:two")
+    ]
+    monkeypatch.setattr(Invoker, "invoke", Mock(side_effect=invocations))
+
+    with pytest.raises(SystemExit) as exc:
+        app_module._deploy_validate_report(
+            args,
+            Mock(),
+            "test-stack",
+            str(template),
+            time.monotonic(),
+            "2026-01-01T00:00:00+00:00",
+        )
+
+    assert exc.value.code == expected_exit
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    statuses = {entry["id"]: entry["status"] for entry in report["results"]}
+    assert statuses == {
+        "test-1": expected_status,
+        "test-2": "NOT_IMPLEMENTED",
+        "test-3": "UNCOVERED",
+    }

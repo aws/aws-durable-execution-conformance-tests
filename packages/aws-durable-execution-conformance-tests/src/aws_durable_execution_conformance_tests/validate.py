@@ -467,7 +467,8 @@ def save_execution_history(description_id: str, history: dict, output_dir: str |
     """Save execution history JSON to output/<description_id>.json.
 
     Args:
-        description_id: The test description ID (e.g. "1-8").
+        description_id: The test description ID (e.g. "1-8"), or a relative
+            path such as "1-8/execution-1" for a multi-execution requirement.
         history: The raw execution history dict from the AWS CLI.
         output_dir: Optional directory to save the history file. Defaults to OUTPUT_DIR.
 
@@ -475,8 +476,8 @@ def save_execution_history(description_id: str, history: dict, output_dir: str |
         The path to the saved file.
     """
     resolved_dir: Path = Path(output_dir) if output_dir is not None else Path(OUTPUT_DIR)
-    resolved_dir.mkdir(parents=True, exist_ok=True)
     output_path: Path = resolved_dir / f"{description_id}.json"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
         json.dump(history, f, indent=4, default=str)
     print(f"  Saved execution history to {output_path}")
@@ -985,10 +986,18 @@ def _execution_data(description_data: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _execution_artifact_stem(description_id: str, index: int, total: int) -> str:
-    """Return the file stem for one execution's event and history files."""
+    """Return the artifact path stem for one execution.
+
+    A single-execution requirement keeps its id as the file name in the base
+    directory. A multi-execution requirement uses a directory named after its
+    id, with one file per execution inside it. So requirement ``a`` with two
+    executions writes ``a/execution-1`` and ``a/execution-2``. These paths
+    cannot collide with a single-execution requirement whose id is
+    ``a-execution-1``, which writes ``a-execution-1`` in the base directory.
+    """
     if total == 1:
         return description_id
-    return f"{description_id}-execution-{index}"
+    return f"{description_id}/execution-{index}"
 
 
 def validate_description(
@@ -1121,6 +1130,7 @@ def _validate_execution(
     # --- Write a temporary JSON event file for the invoker ---
     event_payload = {"Input": resolved_input}
     event_file: str = str(Path(tmp_dir) / f"{artifact_stem}_event.json")
+    Path(event_file).parent.mkdir(parents=True, exist_ok=True)
     with open(event_file, "w") as ef:
         json.dump(event_payload, ef)
 
@@ -1308,6 +1318,7 @@ def _validate_description_async(
     # --- Write event file ---
     event_payload: dict = {"Input": resolved_input}
     event_file: str = str(Path(tmp_dir) / f"{stem}_event.json")
+    Path(event_file).parent.mkdir(parents=True, exist_ok=True)
     with open(event_file, "w") as ef:
         json.dump(event_payload, ef)
 

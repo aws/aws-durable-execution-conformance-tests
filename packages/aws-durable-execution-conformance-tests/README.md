@@ -161,9 +161,14 @@ field of the same name applies to every entry. The entry overrides it.
 only when every execution passes. With `optional: true`, a failure reports
 `OPTIONAL_FAILED`.
 
+A suite can define a validation hook. The hook receives one execution's ARN,
+timing, and history. So a suite with a validation hook rejects a requirement
+that declares `Executions`. The runner reports an error before it invokes the
+function. Split the executions into separate requirements to use the hook.
+
 A requirement without `Executions` runs exactly as before. The runner saves
 `<id>.json` for a single-execution requirement. For multiple executions it
-saves `<id>-execution-<n>.json`.
+saves `<id>/execution-<n>.json`.
 
 -----
 

@@ -571,6 +571,26 @@ def _validate_test_description(
             errors=[f"Test file not found for description: {description_id}"],
         )
 
+    if requirement.suite.validation_hook is not None:
+        try:
+            requirement_data = load_yaml_file(str(requirement.path))
+        except (OSError, ValueError, yaml.YAMLError):
+            requirement_data = None
+        if isinstance(requirement_data, dict) and "Executions" in requirement_data:
+            message = (
+                f"Requirement '{description_id}' declares Executions, but suite "
+                f"'{requirement.suite.name}' has a validation hook. A validation hook "
+                "receives one execution's ARN, timing, and history. Split the executions "
+                "into separate requirements or remove the validation hook."
+            )
+            return DescriptionResult(
+                description_id=description_id,
+                function_name=function_name,
+                passed=False,
+                optional=bool(requirement_data.get("optional", False)),
+                errors=[message],
+            )
+
     result = validate_description(
         function_name,
         description_id,
