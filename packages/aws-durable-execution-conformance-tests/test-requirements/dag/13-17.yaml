@@ -26,6 +26,7 @@ ExpectedResult:
       approval: SUCCEEDED
       finish: SUCCEEDED
     counts: [2, 0, 0, 2]
+    skipReasons: {}
     values:
       approval: ${CB_PAYLOAD}
       finish: ${CB_PAYLOAD}

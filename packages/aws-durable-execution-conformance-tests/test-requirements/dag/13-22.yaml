@@ -4,14 +4,15 @@
 description: DAG shouldComplete stops scheduling with a custom success reason
 optional: true
 handler: |
-  Register a DAG named "earlycustom" with maxConcurrency 1. first is a step that
-  returns "first". never_one and never_two must not start. Configure
-  completionConfig.shouldComplete to continue at the initial zero-progress
-  snapshot and to complete with a SUCCEEDED outcome when successCount is at
-  least 1. Return the standard summary.
+  Register a DAG named "earlycustom" with maxConcurrency 1. Register the tasks in
+  this order: first, never_one, never_two. first is a step that returns "first".
+  never_one and never_two must not start. Configure completionConfig.shouldComplete
+  to continue at the initial zero-progress snapshot and to complete with a
+  SUCCEEDED outcome when successCount is at least 1. Return the standard summary.
 invocations: |
-  - The predicate first sees zero completed tasks and continues. first succeeds.
-    The predicate then completes the DAG with CUSTOM_COMPLETION_SUCCEEDED. The
+  - The predicate first sees zero completed tasks and continues. first is the only
+    started task because it is first in registration order. It succeeds. The
+    predicate then completes the DAG with CUSTOM_COMPLETION_SUCCEEDED. The
     scheduler starts neither remaining task.
 Input: {}
 ExpectedResult:
@@ -21,6 +22,7 @@ ExpectedResult:
     statuses:
       first: SUCCEEDED
     counts: [1, 0, 0, 3]
+    skipReasons: {}
     values:
       first: first
 ExpectedExecutionHistory:

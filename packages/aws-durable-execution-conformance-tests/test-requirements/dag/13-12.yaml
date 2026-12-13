@@ -23,6 +23,7 @@ ExpectedResult:
       call: SUCCEEDED
       finish: SUCCEEDED
     counts: [2, 0, 0, 2]
+    skipReasons: {}
     values:
       call: ${INPUT_1}
       finish: ${INPUT_1}

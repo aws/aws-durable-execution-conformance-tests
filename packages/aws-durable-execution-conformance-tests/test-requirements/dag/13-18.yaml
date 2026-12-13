@@ -1,20 +1,23 @@
 ---
 # 13.18: Nested DAG task
 # Plan task: T9
-description: Nested DAG uses a Dag container and isolates equal task names
+description: Nested DAG runs in its own Dag container under the outer DAG
 optional: true
 handler: |
-  Register an outer DAG named "outer" with maxConcurrency 1. The outer "shared"
-  step returns 10. The "inner" task is a nested DAG named "inner". The nested DAG
-  also has a "shared" step and a "join" step that depends on the nested shared
-  step. Both inner steps return their input plus one. The nested join returns 12.
-  finish depends on inner and returns 12. Return the standard summary for the
-  outer tasks. The outer shared and inner shared IDs must differ.
+  Register an outer DAG named "outer" with maxConcurrency 1 and tasks in this
+  order: shared, inner, finish. The outer "shared" step returns 10. The "inner"
+  task is a nested DAG named "inner" with tasks in this order: shared, join. The
+  nested DAG also has a "shared" step and a "join" step that depends on the nested
+  shared step. Both inner steps return their input plus one. The nested join
+  returns 12. finish depends on inner and returns 12. Return the standard summary
+  for the outer tasks. Scope isolation of equal task names is covered by the T9
+  unit test, not by this history requirement.
 invocations: |
   - The outer shared step runs directly under the outer Dag container. The inner
     task records a second Dag container under the outer DAG. The nested shared
     and join steps use the inner container as ParentId. The equal task name
-    "shared" has a different ID at the two scopes. finish then runs.
+    "shared" appears at both scopes. This file does not compare their IDs because
+    placeholders bind independently. finish then runs.
 Input: {}
 ExpectedResult:
   ExecutionStatus: SUCCEEDED
@@ -25,6 +28,7 @@ ExpectedResult:
       inner: SUCCEEDED
       finish: SUCCEEDED
     counts: [3, 0, 0, 3]
+    skipReasons: {}
     values:
       shared: 10
       finish: 12

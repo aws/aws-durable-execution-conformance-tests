@@ -24,6 +24,7 @@ Most handlers return this JSON object:
     "merge": "SUCCEEDED"
   },
   "counts": [2, 0, 0, 2],
+  "skipReasons": {},
   "started": [],
   "values": {
     "merge": 23
@@ -32,15 +33,18 @@ Most handlers return this JSON object:
 ```
 
 `counts` contains `[successCount, failureCount, skippedCount, totalCount]`.
-`started` contains task names in registration order. A scenario can omit
-`started` or `values` when they do not add information.
+`skipReasons` maps a skipped task name to `RUN_IF_PREDICATE` or `TRIGGER_RULE`. It
+is empty when no task was skipped. `started` contains task names in registration
+order. A scenario can omit `started` or `values` when they do not add information.
 
 ## Why every requirement is disabled
 
 Every DAG requirement has `optional: true`. No SDK on `main` has a DAG handler.
-The runner therefore reports the requirements as `UNCOVERED` with
-`optional: true`, or as `OPTIONAL_FAILED` if a handler appears before its task.
-Neither status blocks the `failed` or `failed+uncovered` exit-code policy.
+The runner therefore reports the requirements as `UNCOVERED`. If an SDK adds a
+handler before the requirement's plan task lands, a passing handler reports
+`PASSED`. A failing handler reports `OPTIONAL_FAILED`. Only the failing early
+handler is `OPTIONAL_FAILED`. `UNCOVERED`, `OPTIONAL_FAILED`, and
+`NOT_IMPLEMENTED` never block the `failed` or `failed+uncovered` exit-code policy.
 
 The suite also remains discoverable through `--suite all`. The optional flag is
 the existing per-requirement mechanism that keeps this change from breaking an
@@ -52,20 +56,35 @@ Use this sequence for each requirement:
 
 1. Implement the plan task named in the file's top comment.
 2. Add the handler and its `TestingMetadata.TestDescription` ID to the SDK's
-   conformance template.
+   `template_dag.yaml`.
 3. Run the requirement against that SDK and fix failures.
 4. Remove `optional: true` from the requirement file in this repository.
 5. For any SDK that is not ready, declare the ID under a function's
    `TestingMetadata.NotImplemented` list in that SDK's own template. Remove the
    declaration when its handler is ready. This is the per-SDK transition
    mechanism.
-6. Run the SDK conformance job with `--fail-on failed+uncovered`. Once the
-   optional flag is removed, a ready SDK without a handler blocks on
-   `UNCOVERED`.
+6. Add `--fail-on failed+uncovered` to the SDK's conformance job. The JS, Python,
+   Java, and Go workflows in `.github/workflows/conformance-tests.yml` pass
+   `--suite <suite>` and omit `--fail-on`, so the runner uses the default
+   `failed`. Rust's `scripts/conformance.sh` does the same. Under `failed`, a
+   non-optional `UNCOVERED` does not block.
+7. Keep at least one DAG handler in the SDK's `template_dag.yaml`. The runner
+   exits 0 before it builds a report when the selected suite has no handler in
+   the template (`app.py:338-342`). The `--fail-on` policy cannot catch that
+   case.
 
 Step 5 prevents one unready SDK from blocking while another SDK enables the
 same requirement. A `NotImplemented` declaration must not hide a handler that
 already exists. The runner warns about that stale state.
+
+## Start order
+
+Several requirements assert EventIds for start events. The DAG spec fixes those
+ids. When several tasks become ready at the same moment, the scheduler starts
+them in registration order, up to `maxConcurrency`. A task becomes ready when
+its last dependency reaches a terminal state. Completion order of concurrent
+tasks is not part of the contract. The requirements assert only the start events
+fixed by this rule.
 
 ## Cross-run ID stability
 

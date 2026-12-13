@@ -5,15 +5,19 @@
 description: DAG task IDs are name-based when the slow task completes last
 optional: true
 handler: |
-  Register a DAG named "stable_ids" with tasks in this order: slow wait, fast wait,
-  after_slow, after_fast, merge. Give slow a 2-second wait and fast a 1-second
-  wait. after_slow depends only on slow and returns "slow". after_fast
-  depends only on fast and returns "fast". merge depends on both and returns
-  "merged". Return the standard summary. Start both waits in the first invocation.
+  Register a DAG named "stable_ids" with maxConcurrency 4 and tasks in this order:
+  slow wait, fast wait, after_slow, after_fast, merge. Give slow a 2-second wait and
+  fast a 1-second wait. after_slow depends only on slow and returns "slow".
+  after_fast depends only on fast and returns "fast". merge depends on both and
+  returns "merged". Return the standard summary. Start both waits in the first
+  invocation.
 invocations: |
-  - The slow wait starts before the fast wait because registration order is stable.
-    Both waits suspend the first invocation. The fast wait completes first. The
-    downstream steps then run in completion order. The DAG returns ALL_COMPLETED.
+  - slow and fast are ready from the start. The start-order rule starts them in
+    registration order, slow then fast. Both waits suspend the first invocation.
+    The fast wait completes first. after_fast becomes ready and runs. The slow wait
+    completes later and after_slow runs. Completion order of concurrent tasks is not
+    part of the contract, so this file asserts only the start events fixed by the
+    start-order rule. The DAG returns ALL_COMPLETED.
   - The cross-run check compares Id for every task name with 13-4. The expected IDs
     must be equal for equal names. Placeholders bind the initial wait IDs here.
 AsyncInvoke: true
@@ -31,6 +35,7 @@ ExpectedResult:
       after_fast: SUCCEEDED
       merge: SUCCEEDED
     counts: [5, 0, 0, 5]
+    skipReasons: {}
     values:
       merge: merged
 ExpectedExecutionHistory:

@@ -22,6 +22,7 @@ ExpectedResult:
       poll: SUCCEEDED
       finish: SUCCEEDED
     counts: [2, 0, 0, 2]
+    skipReasons: {}
     values:
       poll: 2
       finish: 2

@@ -4,17 +4,21 @@
 description: DAG task IDs survive concurrent waits that become ready in reverse order
 optional: true
 handler: |
-  Register a DAG named "inverted" with maxConcurrency 4. A root step returns 1.
-  A slow wait of 2 seconds and a fast wait of 1 second depend on root. Register
-  slow before fast. after_slow depends on slow and returns "slow". after_fast
-  depends on fast and returns "fast". merge depends on after_slow and after_fast
-  and returns "merged". Return the standard summary.
+  Register a DAG named "inverted" with maxConcurrency 4 and tasks in this order:
+  root, slow, fast, after_slow, after_fast, merge. A root step returns 1. A slow
+  wait of 2 seconds and a fast wait of 1 second depend on root. after_slow depends
+  on slow and returns "slow". after_fast depends on fast and returns "fast". merge
+  depends on after_slow and after_fast and returns "merged". Return the standard
+  summary.
 invocations: |
-  - The first invocation runs root, starts both waits, and suspends.
+  - The first invocation runs root. slow and fast become ready together when root
+    reaches a terminal state. The start-order rule starts them in registration
+    order, slow then fast. Both waits suspend the first invocation.
   - The fast wait becomes ready first on resume. after_fast runs before the slow
     wait finishes. The slow wait then finishes and after_slow runs. This inverts
-    readiness relative to registration order. A completion-order ID scheme can
-    pass a single-run diamond and still fail this replay.
+    readiness relative to registration order. Completion order of concurrent tasks
+    is not part of the contract. A completion-order ID scheme can pass a single-run
+    diamond and still fail this replay.
   - merge runs after both branches. The DAG returns ALL_COMPLETED.
 AsyncInvoke: true
 Input: {}
@@ -30,6 +34,7 @@ ExpectedResult:
       after_fast: SUCCEEDED
       merge: SUCCEEDED
     counts: [6, 0, 0, 6]
+    skipReasons: {}
     values:
       after_slow: slow
       after_fast: fast

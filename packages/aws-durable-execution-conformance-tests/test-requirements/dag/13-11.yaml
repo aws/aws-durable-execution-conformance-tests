@@ -21,6 +21,7 @@ ExpectedResult:
       pause: SUCCEEDED
       finish: SUCCEEDED
     counts: [2, 0, 0, 2]
+    skipReasons: {}
     values:
       finish: done
 ExpectedExecutionHistory:

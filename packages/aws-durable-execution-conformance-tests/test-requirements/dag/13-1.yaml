@@ -4,14 +4,18 @@
 description: DAG diamond runs a root, two branches, and a merge with stable task IDs
 optional: true
 handler: |
-  Register a DAG named "diamond" with maxConcurrency 1. The "fetch" step returns 10.
-  The "a" step depends on fetch and returns 11. The "b" step depends on fetch and
-  returns 12. The "merge" step depends on a and b and returns 23. Return the standard
-  summary with values for all four tasks.
+  Register a DAG named "diamond" with maxConcurrency 1. Register the tasks in this
+  order: fetch, a, b, merge. The "fetch" step returns 10. The "a" step depends on
+  fetch and returns 11. The "b" step depends on fetch and returns 12. The "merge"
+  step depends on a and b and returns 23. Return the standard summary with values for
+  all four tasks.
 invocations: |
   - The DAG container starts. The steps run in registration order under maxConcurrency
-    1. Each step is one native operation directly under the Dag container. The DAG
-    returns ALL_COMPLETED with four successful tasks.
+    1. fetch is the only ready task, so it starts first. a and b become ready together
+    when fetch reaches a terminal state. The start-order rule starts them in
+    registration order, a then b. merge becomes ready after both branches. Each step
+    is one native operation directly under the Dag container. The DAG returns
+    ALL_COMPLETED with four successful tasks.
 Input: {}
 ExpectedResult:
   ExecutionStatus: SUCCEEDED
@@ -23,6 +27,7 @@ ExpectedResult:
       b: SUCCEEDED
       merge: SUCCEEDED
     counts: [4, 0, 0, 4]
+    skipReasons: {}
     values:
       fetch: 10
       a: 11

@@ -5,12 +5,15 @@ description: DAG drains independent tasks after a failure and returns COMPLETED_
 optional: true
 handler: |
   Register a DAG named "drain" with maxConcurrency 1 and three independent step
-  tasks. Configure every step with retries disabled. "source" fails with a fixed
-  error. "audit_one" and "audit_two" succeed and return 1 and 2. Return the
-  standard summary with values for the two successful tasks.
+  tasks. Register the tasks in this order: source, audit_one, audit_two. Configure
+  every step with retries disabled. "source" fails with a fixed error.
+  "audit_one" and "audit_two" succeed and return 1 and 2. Return the standard
+  summary with values for the two successful tasks.
 invocations: |
-  - source fails after one attempt. The scheduler still runs audit_one and
-    audit_two. The DAG container succeeds and returns COMPLETED_WITH_FAILURES.
+  - All three tasks are ready from the start. The start-order rule starts them in
+    registration order under maxConcurrency 1. source fails after one attempt. The
+    scheduler still runs audit_one and then audit_two. The DAG container succeeds and
+    returns COMPLETED_WITH_FAILURES.
 Input: {}
 ExpectedResult:
   ExecutionStatus: SUCCEEDED
@@ -21,6 +24,7 @@ ExpectedResult:
       audit_one: SUCCEEDED
       audit_two: SUCCEEDED
     counts: [2, 1, 0, 3]
+    skipReasons: {}
     values:
       audit_one: 1
       audit_two: 2

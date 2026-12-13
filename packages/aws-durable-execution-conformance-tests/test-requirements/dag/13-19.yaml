@@ -5,14 +5,17 @@ description: DAG minSuccessful preserves STARTED and never-started outcomes on r
 optional: true
 handler: |
   Register a DAG named "earlymin" with maxConcurrency 2 and completionConfig
-  minSuccessful 1. quick is a step that returns "quick". timer is a 60-second
-  wait. never is a step that must not start. Return the standard summary after a
-  1-second wait outside the DAG. The timer task is already running when quick
-  completes, so its status is STARTED. never has no outcome.
+  minSuccessful 1. Register the tasks in this order: timer, quick, never. timer is
+  a 60-second wait. quick is a step that returns "quick". never is a step that must
+  not start. Return the standard summary after a 1-second wait outside the DAG.
+  The start-order rule starts timer before quick, so timer is already running when
+  quick completes.
 invocations: |
-  - quick and timer start. quick succeeds and meets minSuccessful. The scheduler
-    starts no new task. The DAG result records timer as STARTED and omits never.
-    The handler waits outside the DAG and suspends.
+  - timer and quick are ready from the start. The start-order rule starts timer
+    first, then quick. timer's WaitStarted checkpoint precedes quick's start.
+    quick succeeds and meets minSuccessful. The scheduler starts no new task. The
+    DAG result records timer as STARTED and omits never. The handler waits outside
+    the DAG and suspends.
   - Replay returns the same DAG result, including the same STARTED set and the
     same omitted task. The completion reason remains MIN_SUCCESSFUL_REACHED.
 AsyncInvoke: true
@@ -25,6 +28,7 @@ ExpectedResult:
       quick: SUCCEEDED
       timer: STARTED
     counts: [1, 0, 0, 3]
+    skipReasons: {}
     started: [timer]
     values:
       quick: quick

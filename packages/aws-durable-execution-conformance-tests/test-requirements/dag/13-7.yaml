@@ -16,6 +16,7 @@ ExpectedResult:
     reason: ALL_COMPLETED
     statuses: {}
     counts: [0, 0, 0, 0]
+    skipReasons: {}
 ExpectedExecutionHistory:
   - EventType: ContextStarted
     SubType: Dag

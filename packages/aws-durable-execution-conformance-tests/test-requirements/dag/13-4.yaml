@@ -5,13 +5,16 @@
 description: DAG task IDs are name-based when the fast task completes last
 optional: true
 handler: |
-  Use the same DAG shape and task names as 13-3. Set the slow wait to 1 second and
-  the fast wait to 2 seconds. Keep registration order unchanged. Return the
-  standard summary.
+  Use the same DAG shape and task names as 13-3, with maxConcurrency 4. Set the slow
+  wait to 1 second and the fast wait to 2 seconds. Keep registration order unchanged.
+  Return the standard summary.
 invocations: |
-  - The slow wait still starts before the fast wait. The fast wait completes last
-    in this scenario. The downstream steps run in the opposite completion order
-    from 13-3. The DAG returns ALL_COMPLETED.
+  - slow and fast are ready from the start. The start-order rule starts them in
+    registration order, slow then fast. The fast wait completes last in this
+    scenario. The slow wait completes first, so after_slow becomes ready and runs
+    before after_fast. Completion order of concurrent tasks is not part of the
+    contract, so this file asserts only the start events fixed by the start-order
+    rule. The DAG returns ALL_COMPLETED.
   - The cross-run check compares Id for every task name with 13-3. A different ID
     for an equal task name fails the check.
 AsyncInvoke: true
@@ -29,6 +32,7 @@ ExpectedResult:
       after_fast: SUCCEEDED
       merge: SUCCEEDED
     counts: [5, 0, 0, 5]
+    skipReasons: {}
     values:
       merge: merged
 ExpectedExecutionHistory:

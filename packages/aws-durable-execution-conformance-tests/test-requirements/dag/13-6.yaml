@@ -19,6 +19,7 @@ ExpectedResult:
       first: SUCCEEDED
       second: SUCCEEDED
     counts: [2, 0, 0, 2]
+    skipReasons: {}
     values:
       first: 1
       second: 2

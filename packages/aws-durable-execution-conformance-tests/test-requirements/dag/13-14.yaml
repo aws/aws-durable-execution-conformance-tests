@@ -20,6 +20,7 @@ ExpectedResult:
       child: SUCCEEDED
       finish: SUCCEEDED
     counts: [2, 0, 0, 2]
+    skipReasons: {}
     values:
       child: 42
       finish: 42

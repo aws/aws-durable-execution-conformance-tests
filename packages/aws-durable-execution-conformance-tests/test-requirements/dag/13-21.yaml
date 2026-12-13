@@ -5,12 +5,14 @@ description: DAG toleratedFailurePercentage stops scheduling after the limit is 
 optional: true
 handler: |
   Register a DAG named "earlypercentage" with maxConcurrency 1 and
-  completionConfig toleratedFailurePercentage 25%. fail_one and fail_two are the
-  first two steps. Each has retries disabled and fails. never_one and never_two
-  must not start. Return the standard summary.
+  completionConfig toleratedFailurePercentage 25%. Register the tasks in this
+  order: fail_one, fail_two, never_one, never_two. fail_one and fail_two have
+  retries disabled and fail. never_one and never_two must not start. Return the
+  standard summary.
 invocations: |
-  - fail_one fails. One failure is within the tolerated limit of one for four
-    registered tasks. fail_two then fails and exceeds the limit. The scheduler
+  - All four tasks are ready from the start. The start-order rule starts fail_one
+    first. One failure is within the tolerated limit of one for four registered
+    tasks. fail_two starts next and fails, which exceeds the limit. The scheduler
     starts no more tasks. The DAG returns FAILURE_TOLERANCE_EXCEEDED.
 Input: {}
 ExpectedResult:
@@ -21,6 +23,7 @@ ExpectedResult:
       fail_one: FAILED
       fail_two: FAILED
     counts: [0, 2, 0, 4]
+    skipReasons: {}
 ExpectedExecutionHistory:
   - EventType: ContextStarted
     SubType: Dag

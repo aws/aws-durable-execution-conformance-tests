@@ -4,14 +4,15 @@
 description: DAG toleratedFailureCount stops scheduling after the limit is exceeded
 optional: true
 handler: |
-  Register a DAG named "earlyfailures" with maxConcurrency 1 and
-  completionConfig toleratedFailureCount 0. fail is the first step, has retries
-  disabled, and fails. never_one and never_two must not start. Return the
-  standard summary.
+  Register a DAG named "earlyfailures" with maxConcurrency 1 and completionConfig
+  toleratedFailureCount 0. Register the tasks in this order: fail, never_one,
+  never_two. fail has retries disabled and fails. never_one and never_two must not
+  start. Return the standard summary.
 invocations: |
-  - fail reaches a terminal FAILED state. failureCount 1 exceeds the tolerated
-    count 0. The scheduler starts no more tasks. The DAG returns
-    FAILURE_TOLERANCE_EXCEEDED with two tasks omitted from the statuses.
+  - fail is the only task started because it is first in registration order. It
+    reaches a terminal FAILED state. failureCount 1 exceeds the tolerated count 0.
+    The scheduler starts no more tasks. The DAG returns FAILURE_TOLERANCE_EXCEEDED
+    with two tasks omitted from the statuses.
 Input: {}
 ExpectedResult:
   ExecutionStatus: SUCCEEDED
@@ -20,6 +21,7 @@ ExpectedResult:
     statuses:
       fail: FAILED
     counts: [0, 1, 0, 3]
+    skipReasons: {}
 ExpectedExecutionHistory:
   - EventType: ContextStarted
     SubType: Dag
