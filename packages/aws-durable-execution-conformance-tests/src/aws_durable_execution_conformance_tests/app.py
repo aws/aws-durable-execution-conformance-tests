@@ -282,6 +282,15 @@ def _maybe_cleanup(args: argparse.Namespace, stack_name: str) -> None:
         )
 
 
+def _status_for_result(result: DescriptionResult) -> ReportStatus:
+    """Return the report status for one validation result."""
+    if result.passed:
+        return ReportStatus.PASSED
+    if result.optional:
+        return ReportStatus.OPTIONAL_FAILED
+    return ReportStatus.FAILED
+
+
 def _deploy_validate_report(
     args: argparse.Namespace,
     deployer: Deployer,
@@ -428,12 +437,7 @@ def _deploy_validate_report(
     )
 
     for r in results:
-        if r.passed:
-            status = ReportStatus.PASSED
-        elif r.optional:
-            status = ReportStatus.OPTIONAL_FAILED
-        else:
-            status = ReportStatus.FAILED
+        status = _status_for_result(r)
         report.add(
             ReportEntry(
                 id=r.description_id,

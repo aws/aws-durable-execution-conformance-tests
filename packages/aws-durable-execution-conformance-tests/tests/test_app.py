@@ -6,16 +6,21 @@
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from threading import Barrier, Lock, get_ident
 from typing import TYPE_CHECKING
+from unittest.mock import Mock
 
 import pytest
+import yaml
 
 import aws_durable_execution_conformance_tests.app as app_module
 from aws_durable_execution_conformance_tests.app import (
     _run_extension_validation,
+    _status_for_result,
     _validate_descriptions,
+    _validate_test_description,
     parse_args,
 )
 from aws_durable_execution_conformance_tests.clients import AwsClients
@@ -25,7 +30,8 @@ from aws_durable_execution_conformance_tests.config import (
     DEFAULT_REGION,
 )
 from aws_durable_execution_conformance_tests.extensions import RequirementCase, RequirementSuite
-from aws_durable_execution_conformance_tests.sam import Invoker
+from aws_durable_execution_conformance_tests.report import ReportStatus
+from aws_durable_execution_conformance_tests.sam import InvocationResult, Invoker
 from aws_durable_execution_conformance_tests.validate import DescriptionResult
 
 if TYPE_CHECKING:
@@ -343,3 +349,91 @@ def test_validates_descriptions_concurrently_and_preserves_order(
     assert all(thread_id != main_thread_id for thread_id in validation_thread_ids)
     assert received_clients == [aws_clients, aws_clients]
     assert received_timeouts == [45, 45]
+
+
+@pytest.mark.parametrize(
+    ("passed", "optional", "expected"),
+    [
+        (True, False, ReportStatus.PASSED),
+        (True, True, ReportStatus.PASSED),
+        (False, False, ReportStatus.FAILED),
+        (False, True, ReportStatus.OPTIONAL_FAILED),
+    ],
+)
+def test_status_for_result(passed: bool, optional: bool, expected: ReportStatus) -> None:
+    result = DescriptionResult(
+        description_id="test-1",
+        function_name="TestFunction",
+        passed=passed,
+        optional=optional,
+    )
+
+    assert _status_for_result(result) is expected
+
+
+class _ExecutionHistoryClient:
+    def __init__(self, task_ids: list[str]) -> None:
+        self._task_ids = iter(task_ids)
+
+    def get_durable_execution_history(self, **_kwargs: object) -> dict:
+        return {"Events": [{"EventId": 2, "EventType": "ContextStarted", "Id": next(self._task_ids)}]}
+
+
+def test_multi_execution_optional_failure_reports_optional_failed(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    requirement = tmp_path / "test-1.yaml"
+    requirement.write_text(
+        yaml.safe_dump(
+            {
+                "optional": True,
+                "Executions": [
+                    {
+                        "ExpectedExecutionHistory": [
+                            {"EventId": 2, "EventType": "ContextStarted", "Id": "${TASK}"},
+                        ],
+                    },
+                    {
+                        "ExpectedExecutionHistory": [
+                            {"EventId": 2, "EventType": "ContextStarted", "Id": "${TASK}"},
+                        ],
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    suite = RequirementSuite(name="test", root=tmp_path)
+    requirements = {"test-1": RequirementCase("test-1", requirement, suite)}
+    invoker = Invoker(stack_name="test-stack")
+    invocations = [
+        InvocationResult(
+            success=True,
+            command="invoke",
+            output=json.dumps({"DurableExecutionArn": arn}),
+            stderr="",
+            function_name="TestFunction",
+        )
+        for arn in ("arn:one", "arn:two")
+    ]
+    monkeypatch.setattr(invoker, "invoke", Mock(side_effect=invocations))
+
+    result = _validate_test_description(
+        "TestFunction",
+        "test-1",
+        requirements=requirements,
+        invoker=invoker,
+        tmp_dir=str(tmp_path),
+        args=argparse.Namespace(
+            region="us-west-2",
+            language="python",
+            history_dir=str(tmp_path / "history"),
+            log_poll_timeout=DEFAULT_LOG_POLL_TIMEOUT_SECONDS,
+        ),
+        aws_clients=AwsClients({"lambda": _ExecutionHistoryClient(["task-1", "task-2"])}),
+    )
+
+    assert result.passed is False
+    assert result.optional is True
+    assert _status_for_result(result) is ReportStatus.OPTIONAL_FAILED

@@ -70,6 +70,18 @@ _WAIT_FOR_CALLBACK_CHILD_EVENT_TYPES: frozenset[str] = frozenset(
     }
 )
 
+# Fields that belong to one execution. A requirement with an ``Executions``
+# list inherits these from the top level and lets each entry override them.
+_EXECUTION_FIELDS: tuple[str, ...] = (
+    "AsyncInvoke",
+    "AsyncConfig",
+    "CallbackActions",
+    "ExpectedExecutionHistory",
+    "ExpectedLogs",
+    "ExpectedResult",
+    "Input",
+)
+
 
 # endregion
 
@@ -949,6 +961,36 @@ def _validate_expected_logs(
     return log_result.errors
 
 
+def _execution_data(description_data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return one execution mapping per declared execution.
+
+    A requirement without ``Executions`` describes one execution. With
+    ``Executions``, each list entry is one execution. Top-level execution
+    fields are defaults, and an entry overrides them.
+    """
+    if "Executions" not in description_data:
+        return [description_data]
+
+    raw_executions: Any = description_data["Executions"]
+    if not isinstance(raw_executions, list) or not raw_executions:
+        raise ValueError("Executions must be a non-empty list of mappings")
+
+    defaults: dict[str, Any] = {key: description_data[key] for key in _EXECUTION_FIELDS if key in description_data}
+    executions: list[dict[str, Any]] = []
+    for index, entry in enumerate(raw_executions):
+        if not isinstance(entry, dict):
+            raise ValueError(f"Executions[{index}] must be a mapping")
+        executions.append({**defaults, **entry})
+    return executions
+
+
+def _execution_artifact_stem(description_id: str, index: int, total: int) -> str:
+    """Return the file stem for one execution's event and history files."""
+    if total == 1:
+        return description_id
+    return f"{description_id}-execution-{index}"
+
+
 def validate_description(
     function_name: str,
     description_id: str,
@@ -960,7 +1002,12 @@ def validate_description(
     output_dir: str | None = None,
     log_poll_timeout_seconds: float = DEFAULT_LOG_POLL_TIMEOUT_SECONDS,
 ) -> DescriptionResult:
-    """Invoke a function for a given test description and assert the execution history."""
+    """Invoke a function for a given test description and assert the execution history.
+
+    A requirement can declare several executions with ``Executions``. The
+    runner executes them in order in one placeholder scope. So a placeholder
+    bound by one execution must have the same value in every later execution.
+    """
     if not Path(test_file).is_file():
         return DescriptionResult(
             description_id=description_id,
@@ -974,17 +1021,88 @@ def validate_description(
     # --- Read optional flag ---
     is_optional: bool = bool(description_data.get("optional", False))
 
-    # --- Resolve variables and create placeholder context ---
+    # --- Resolve variables once for the whole requirement ---
     context: PlaceholderContext = PlaceholderContext()
     context.resolve_variables(description_data.get("Variables"))
 
+    try:
+        executions: list[dict[str, Any]] = _execution_data(description_data)
+    except ValueError as e:
+        return DescriptionResult(
+            description_id=description_id,
+            function_name=function_name,
+            passed=False,
+            optional=is_optional,
+            errors=[str(e)],
+        )
+
+    results: list[DescriptionResult] = [
+        _validate_execution(
+            function_name=function_name,
+            description_id=description_id,
+            execution_data=execution,
+            artifact_stem=_execution_artifact_stem(description_id, index, len(executions)),
+            invoker=invoker,
+            tmp_dir=tmp_dir,
+            region=region,
+            aws_clients=aws_clients,
+            output_dir=output_dir,
+            log_poll_timeout_seconds=log_poll_timeout_seconds,
+            context=context,
+            is_optional=is_optional,
+        )
+        for index, execution in enumerate(executions, start=1)
+    ]
+
+    # A single-execution requirement keeps its existing result shape.
+    if len(results) == 1:
+        return results[0]
+
+    errors: list[str] = []
+    for index, result in enumerate(results, start=1):
+        errors.extend(f"Execution {index}: {error}" for error in result.errors)
+
+    last: DescriptionResult = results[-1]
+    return DescriptionResult(
+        description_id=description_id,
+        function_name=function_name,
+        passed=all(result.passed for result in results),
+        optional=is_optional,
+        errors=errors,
+        placeholders=context.bindings,
+        execution_arn=last.execution_arn,
+        invocation_started_at_ms=last.invocation_started_at_ms,
+        invocation_finished_at_ms=last.invocation_finished_at_ms,
+        execution_history=last.execution_history,
+    )
+
+
+def _validate_execution(
+    function_name: str,
+    description_id: str,
+    execution_data: dict[str, Any],
+    *,
+    artifact_stem: str,
+    invoker: Invoker,
+    tmp_dir: str,
+    region: str,
+    aws_clients: AwsClients,
+    output_dir: str | None = None,
+    log_poll_timeout_seconds: float = DEFAULT_LOG_POLL_TIMEOUT_SECONDS,
+    context: PlaceholderContext | None = None,
+    is_optional: bool = False,
+) -> DescriptionResult:
+    """Run one execution of a requirement and validate its history."""
+    if context is None:
+        context = PlaceholderContext()
+
     # --- Check if this is an async test ---
-    is_async: bool = bool(description_data.get("AsyncInvoke", False))
+    is_async: bool = bool(execution_data.get("AsyncInvoke", False))
     if is_async:
         return _validate_description_async(
             function_name=function_name,
             description_id=description_id,
-            description_data=description_data,
+            description_data=execution_data,
             invoker=invoker,
             tmp_dir=tmp_dir,
             is_optional=is_optional,
@@ -993,15 +1111,16 @@ def validate_description(
             region=region,
             aws_clients=aws_clients,
             log_poll_timeout_seconds=log_poll_timeout_seconds,
+            artifact_stem=artifact_stem,
         )
 
     # --- Substitute placeholders in Input ---
-    raw_input: Any = description_data.get("Input")
+    raw_input: Any = execution_data.get("Input")
     resolved_input: Any = context.substitute(raw_input)
 
     # --- Write a temporary JSON event file for the invoker ---
     event_payload = {"Input": resolved_input}
-    event_file: str = str(Path(tmp_dir) / f"{description_id}_event.json")
+    event_file: str = str(Path(tmp_dir) / f"{artifact_stem}_event.json")
     with open(event_file, "w") as ef:
         json.dump(event_payload, ef)
 
@@ -1054,12 +1173,12 @@ def validate_description(
             errors=["Failed to retrieve execution history"],
         )
 
-    # --- Save history to output/<description_id>.json before asserting ---
-    save_execution_history(description_id, history, output_dir=output_dir)
+    # --- Save history before asserting ---
+    save_execution_history(artifact_stem, history, output_dir=output_dir)
 
     # --- Assert execution history ---
     expected_events = (
-        description_data.get("ExpectedExecutionHistory") if isinstance(description_data, dict) else description_data
+        execution_data.get("ExpectedExecutionHistory") if isinstance(execution_data, dict) else execution_data
     )
     if not expected_events:
         return DescriptionResult(
@@ -1085,7 +1204,7 @@ def validate_description(
         )
 
     # --- Assert expected result (status + result) ---
-    expected_result: dict[str, Any] | None = description_data.get("ExpectedResult")
+    expected_result: dict[str, Any] | None = execution_data.get("ExpectedResult")
     if expected_result:
         result_errors: list[str] = _validate_execution_result(
             execution_arn=execution_arn,
@@ -1105,7 +1224,7 @@ def validate_description(
 
     # --- Assert expected logs (if specified) ---
     log_errors: list[str] = _validate_expected_logs(
-        description_data=description_data,
+        description_data=execution_data,
         stack_name=invoker.stack_name,
         function_name=function_name,
         execution_arn=execution_arn,
@@ -1150,6 +1269,7 @@ def _validate_description_async(
     context: PlaceholderContext | None = None,
     output_dir: str | None = None,
     log_poll_timeout_seconds: float = DEFAULT_LOG_POLL_TIMEOUT_SECONDS,
+    artifact_stem: str | None = None,
 ) -> DescriptionResult:
     """Validate a test description using async invocation with polling.
 
@@ -1170,6 +1290,8 @@ def _validate_description_async(
         region: AWS region.
         aws_clients: Pre-created AWS clients.
         log_poll_timeout_seconds: Maximum polling budget for log validation.
+        artifact_stem: File stem for the event and history files. Defaults to
+            ``description_id``.
 
     Returns:
         DescriptionResult with pass/fail status.
@@ -1177,13 +1299,15 @@ def _validate_description_async(
     if context is None:
         context = PlaceholderContext()
 
+    stem: str = artifact_stem or description_id
+
     # --- Substitute placeholders in Input ---
     raw_input: Any = description_data.get("Input")
     resolved_input: Any = context.substitute(raw_input)
 
     # --- Write event file ---
     event_payload: dict = {"Input": resolved_input}
-    event_file: str = str(Path(tmp_dir) / f"{description_id}_event.json")
+    event_file: str = str(Path(tmp_dir) / f"{stem}_event.json")
     with open(event_file, "w") as ef:
         json.dump(event_payload, ef)
 
@@ -1261,7 +1385,7 @@ def _validate_description_async(
     # or return a different history after polling has already passed.
     final_history = async_result.execution_history
     if final_history:
-        save_execution_history(description_id, final_history, output_dir=output_dir)
+        save_execution_history(stem, final_history, output_dir=output_dir)
 
     if not async_result.passed:
         return DescriptionResult(
