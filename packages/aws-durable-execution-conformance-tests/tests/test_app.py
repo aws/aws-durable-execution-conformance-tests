@@ -9,7 +9,7 @@ import argparse
 import json
 import time
 from threading import Barrier, Lock, get_ident
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock
 
 import pytest
@@ -503,7 +503,7 @@ def test_multi_execution_report_integration(
     requirements_dir.mkdir()
     expected_history = [{"EventId": 2, "EventType": "ContextStarted", "Id": "task-1"}]
     for description_id in ("test-1", "test-2", "test-3"):
-        requirement = {
+        requirement: dict[str, Any] = {
             "description": f"Requirement {description_id}",
             "Executions": [
                 {"ExpectedExecutionHistory": expected_history},

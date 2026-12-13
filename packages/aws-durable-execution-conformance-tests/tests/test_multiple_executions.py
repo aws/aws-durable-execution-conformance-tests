@@ -68,7 +68,7 @@ def _validate(
     requirement: Path,
     histories: dict[str, dict[str, Any]],
     description_id: str | None = None,
-) -> tuple[DescriptionResult, Invoker]:
+) -> tuple[DescriptionResult, Mock]:
     invoker = Invoker(stack_name="test-stack")
     invoke = Mock(side_effect=[_invocation("arn:one"), _invocation("arn:two")])
     monkeypatch.setattr(invoker, "invoke", invoke)
@@ -82,7 +82,7 @@ def _validate(
         aws_clients=AwsClients({"lambda": _HistoryClient(histories)}),
         output_dir=str(tmp_path / "history"),
     )
-    return result, invoker
+    return result, invoke
 
 
 def test_two_executions_with_equal_placeholders_pass(
@@ -103,12 +103,12 @@ def test_two_executions_with_equal_placeholders_pass(
         },
     )
 
-    result, invoker = _validate(monkeypatch, tmp_path, requirement, histories)
+    result, invoke = _validate(monkeypatch, tmp_path, requirement, histories)
 
     assert result.passed, result.errors
     assert result.errors == []
     assert result.placeholders == {"TASK": "task-1"}
-    assert invoker.invoke.call_count == 2
+    assert invoke.call_count == 2
     assert json.loads((tmp_path / "test-1" / "execution-1_event.json").read_text()) == {"Input": {"order": "first"}}
     assert json.loads((tmp_path / "test-1" / "execution-2_event.json").read_text()) == {"Input": {"order": "second"}}
     assert json.loads((tmp_path / "history" / "test-1" / "execution-1.json").read_text()) == histories["arn:one"]
@@ -154,10 +154,10 @@ def test_single_execution_requirement_keeps_existing_files(
         },
     )
 
-    result, invoker = _validate(monkeypatch, tmp_path, requirement, histories)
+    result, invoke = _validate(monkeypatch, tmp_path, requirement, histories)
 
     assert result.passed, result.errors
-    assert invoker.invoke.call_count == 1
+    assert invoke.call_count == 1
     assert json.loads((tmp_path / "test-1_event.json").read_text()) == {"Input": {"value": "test"}}
     assert json.loads((tmp_path / "history" / "test-1.json").read_text()) == histories["arn:one"]
     assert not (tmp_path / "history" / "test-1").exists()
@@ -234,14 +234,14 @@ def test_execution_entry_with_unsupported_key_fails(
 ) -> None:
     requirement = _write_requirement(tmp_path, {"Executions": [entry]})
 
-    result, invoker = _validate(monkeypatch, tmp_path, requirement, {})
+    result, invoke = _validate(monkeypatch, tmp_path, requirement, {})
 
     expected = f"Executions[0] has unsupported key {bad_key!r}. Allowed keys: {_ALLOWED_EXECUTION_KEYS}."
     if requirement_level:
         expected += " Variables and optional belong at the requirement level."
     assert not result.passed
     assert result.errors == [expected]
-    invoker.invoke.assert_not_called()
+    invoke.assert_not_called()
 
 
 def test_execution_entry_with_supported_keys_passes(
@@ -261,10 +261,10 @@ def test_execution_entry_with_supported_keys_passes(
         },
     )
 
-    result, invoker = _validate(monkeypatch, tmp_path, requirement, histories)
+    result, invoke = _validate(monkeypatch, tmp_path, requirement, histories)
 
     assert result.passed, result.errors
-    assert invoker.invoke.call_count == 1
+    assert invoke.call_count == 1
 
 
 def test_optional_multi_execution_failure_stays_optional(
@@ -456,10 +456,10 @@ def test_failed_execution_does_not_stop_later_executions(
         },
     )
 
-    result, invoker = _validate(monkeypatch, tmp_path, requirement, histories)
+    result, invoke = _validate(monkeypatch, tmp_path, requirement, histories)
 
     assert not result.passed
-    assert invoker.invoke.call_count == 2
+    assert invoke.call_count == 2
     assert len(result.errors) == 2
     assert result.errors[0].startswith("Execution 1:")
     assert "expected-one" in result.errors[0]
