@@ -282,6 +282,15 @@ def _maybe_cleanup(args: argparse.Namespace, stack_name: str) -> None:
         )
 
 
+def _status_for_result(result: DescriptionResult) -> ReportStatus:
+    """Return the report status for one validation result."""
+    if result.passed:
+        return ReportStatus.PASSED
+    if result.optional:
+        return ReportStatus.OPTIONAL_FAILED
+    return ReportStatus.FAILED
+
+
 def _deploy_validate_report(
     args: argparse.Namespace,
     deployer: Deployer,
@@ -428,12 +437,7 @@ def _deploy_validate_report(
     )
 
     for r in results:
-        if r.passed:
-            status = ReportStatus.PASSED
-        elif r.optional:
-            status = ReportStatus.OPTIONAL_FAILED
-        else:
-            status = ReportStatus.FAILED
+        status = _status_for_result(r)
         report.add(
             ReportEntry(
                 id=r.description_id,
@@ -566,6 +570,26 @@ def _validate_test_description(
             passed=False,
             errors=[f"Test file not found for description: {description_id}"],
         )
+
+    if requirement.suite.validation_hook is not None:
+        try:
+            requirement_data = load_yaml_file(str(requirement.path))
+        except (OSError, ValueError, yaml.YAMLError):
+            requirement_data = None
+        if isinstance(requirement_data, dict) and "Executions" in requirement_data:
+            message = (
+                f"Requirement '{description_id}' declares Executions, but suite "
+                f"'{requirement.suite.name}' has a validation hook. A validation hook "
+                "receives one execution's ARN, timing, and history. Split the executions "
+                "into separate requirements or remove the validation hook."
+            )
+            return DescriptionResult(
+                description_id=description_id,
+                function_name=function_name,
+                passed=False,
+                optional=bool(requirement_data.get("optional", False)),
+                errors=[message],
+            )
 
     result = validate_description(
         function_name,

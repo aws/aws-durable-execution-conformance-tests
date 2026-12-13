@@ -121,6 +121,55 @@ ExpectedResult:
     ErrorMessage: '${/(?i).*expected.*wait.*step.*/}'
 ```
 
+### Multiple Executions
+
+A requirement can run its handler more than once. Use this to compare values
+that must be equal across executions.
+
+Set `Executions` to a list. Each entry describes one execution:
+
+```yaml
+description: Task IDs do not depend on completion order
+Executions:
+  - Input:
+      slowSeconds: 2
+      fastSeconds: 1
+    ExpectedExecutionHistory:
+      - EventId: 2
+        EventType: ContextStarted
+        Id: ${TASK}
+  - Input:
+      slowSeconds: 1
+      fastSeconds: 2
+    ExpectedExecutionHistory:
+      - EventId: 2
+        EventType: ContextStarted
+        Id: ${TASK}
+```
+
+The runner executes the entries in order. It also uses one placeholder scope
+for the whole requirement. A placeholder binds on its first match. Every later
+match must equal that value. So `${TASK}` in the first execution must equal
+`${TASK}` in the second execution. A difference fails the requirement. The
+error names the placeholder and shows both values. Use different placeholder
+names for values that may differ between executions.
+
+An execution entry accepts `Input`, `ExpectedExecutionHistory`, `ExpectedResult`,
+`ExpectedLogs`, `CallbackActions`, `AsyncInvoke`, and `AsyncConfig`. Any other
+key is an error. A top-level field of the same name applies to every entry. The
+entry overrides it. `Variables` and `optional` apply to the whole requirement,
+so set them at the requirement level. A requirement passes only when every
+execution passes. With `optional: true`, a failure reports `OPTIONAL_FAILED`.
+
+A suite can define a validation hook. The hook receives one execution's ARN,
+timing, and history. So a suite with a validation hook rejects a requirement
+that declares `Executions`. The runner reports an error before it invokes the
+function. Split the executions into separate requirements to use the hook.
+
+A requirement without `Executions` runs exactly as before. The runner saves
+`<id>.json` for a single-execution requirement. For multiple executions it
+saves `<id>/execution-<n>.json`.
+
 -----
 
 ## Running the Validator
