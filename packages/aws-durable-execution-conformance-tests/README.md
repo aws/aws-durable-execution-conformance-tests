@@ -37,6 +37,7 @@ test-requirements/
 ├── parallel/            # 8-N: Parallel operation suite
 ├── map/                 # 9-N: Map operation suite
 ├── plugin/              # 10-N: Instrumentation plugin suite
+├── dag/                 # 13-N: DAG suite (optional until its plan task enables it)
 ├── general/             # 11-N: Tests not specific to one operation
 └── static_typing/       # 12-N: Capabilities specific to statically typed SDKs
 ```

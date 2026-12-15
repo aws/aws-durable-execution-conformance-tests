@@ -1,0 +1,141 @@
+---
+# 13.18: Nested DAG task
+# Plan task: T9
+description: Nested DAG runs in its own Dag container under the outer DAG
+optional: true
+handler: |
+  Register an outer DAG named "outer" with maxConcurrency 1 and tasks in this
+  order: a step task "shared", a nested DAG task "inner", and a step task "finish".
+  The outer "shared" returns 10. The "inner" task is a nested DAG named "inner"
+  with tasks in this order: a step task "shared" and a step task "join". "join"
+  depends on the nested shared step. Both inner steps return their input plus one.
+  The nested join returns 12. finish depends on inner and returns 12. Return the
+  standard summary for the outer tasks. Scope isolation of equal task names is
+  covered by the T9 unit test, not by this history requirement.
+invocations: |
+  - The outer shared step runs directly under the outer Dag container. The inner
+    task records a second Dag container under the outer DAG. The nested shared
+    and join steps use the inner container as ParentId. The equal task name
+    "shared" appears at both scopes. This file does not compare their IDs because
+    placeholders bind independently. finish then runs.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      shared: SUCCEEDED
+      inner: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [3, 0, 0, 3]
+    skipReasons: {}
+    values:
+      shared: 10
+      finish: 12
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: outer
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${OUTER_SHARED}
+    Name: shared
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 4
+    Id: ${OUTER_SHARED}
+    Name: shared
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '10'
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 5
+    Id: ${INNER_DAG}
+    Name: inner
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 6
+    Id: ${INNER_SHARED}
+    Name: shared
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 7
+    Id: ${INNER_SHARED}
+    Name: shared
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '11'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 8
+    Id: ${INNER_JOIN}
+    Name: join
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 9
+    Id: ${INNER_JOIN}
+    Name: join
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '12'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 10
+    Id: ${INNER_DAG}
+    Name: inner
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 11
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 12
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '12'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 13
+    Id: ${DAG}
+    Name: outer
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 14
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

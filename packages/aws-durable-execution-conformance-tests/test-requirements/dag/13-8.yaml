@@ -1,0 +1,107 @@
+---
+# 13.8: DAG compensation with ALL_FAILED and ALL_DONE
+# Plan task: T5
+description: DAG compensation runs ALL_FAILED and ALL_DONE tasks after a failure
+optional: true
+handler: |
+  Register a DAG named "compensation" with maxConcurrency 1 and step tasks in this
+  order: charge, fulfill, refund, audit. Configure charge with retries disabled.
+  charge fails. fulfill depends on charge with the default trigger and is skipped.
+  refund depends on charge with trigger ALL_FAILED and returns "refunded". audit
+  depends on charge with trigger ALL_DONE and returns "absent". Its callback takes
+  deps first and observes no value for charge. Return the standard summary with
+  refund and audit values.
+invocations: |
+  - charge fails after one attempt. fulfill emits no events and records skip reason
+    TRIGGER_RULE. refund runs because all its upstream tasks failed. audit runs
+    because all its upstream tasks are terminal. audit's resolved deps has no entry
+    for charge.
+  - The DAG returns COMPLETED_WITH_FAILURES. The skipped fulfill has no native
+    operation events.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: COMPLETED_WITH_FAILURES
+    statuses:
+      charge: FAILED
+      fulfill: SKIPPED
+      refund: SUCCEEDED
+      audit: SUCCEEDED
+    counts: [2, 1, 1, 4]
+    skipReasons:
+      fulfill: TRIGGER_RULE
+    values:
+      refund: refunded
+      audit: absent
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: compensation
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${CHARGE}
+    Name: charge
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepFailed
+    SubType: Step
+    EventId: 4
+    Id: ${CHARGE}
+    Name: charge
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepFailedDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${REFUND}
+    Name: refund
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 6
+    Id: ${REFUND}
+    Name: refund
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"refunded"'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 7
+    Id: ${AUDIT}
+    Name: audit
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 8
+    Id: ${AUDIT}
+    Name: audit
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"absent"'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 9
+    Id: ${DAG}
+    Name: compensation
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 10
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

@@ -1,0 +1,77 @@
+---
+# 13.21: DAG early completion with toleratedFailurePercentage
+# Plan task: T10
+description: DAG toleratedFailurePercentage stops scheduling after the limit is exceeded
+optional: true
+handler: |
+  Register a DAG named "earlypercentage" with maxConcurrency 1 and
+  completionConfig toleratedFailurePercentage 25%. Register four step tasks in
+  this order: "fail_one", "fail_two", "never_one", and "never_two". fail_one and
+  fail_two have retries disabled and fail. never_one and never_two must not start.
+  Return the standard summary.
+invocations: |
+  - All four tasks are ready from the start. The start-order rule starts fail_one
+    first. One failure is within the tolerated limit of one for four registered
+    tasks. fail_two starts next and fails, which exceeds the limit. The scheduler
+    starts no more tasks. The DAG returns FAILURE_TOLERANCE_EXCEEDED.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: FAILURE_TOLERANCE_EXCEEDED
+    statuses:
+      fail_one: FAILED
+      fail_two: FAILED
+    counts: [0, 2, 0, 4]
+    skipReasons: {}
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: earlypercentage
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${FAIL_ONE}
+    Name: fail_one
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepFailed
+    SubType: Step
+    EventId: 4
+    Id: ${FAIL_ONE}
+    Name: fail_one
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepFailedDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${FAIL_TWO}
+    Name: fail_two
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepFailed
+    SubType: Step
+    EventId: 6
+    Id: ${FAIL_TWO}
+    Name: fail_two
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepFailedDetails: '*'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 7
+    Id: ${DAG}
+    Name: earlypercentage
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 8
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

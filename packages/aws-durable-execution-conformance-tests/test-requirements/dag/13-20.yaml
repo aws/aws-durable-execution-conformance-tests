@@ -1,0 +1,59 @@
+---
+# 13.20: DAG early completion with toleratedFailureCount
+# Plan task: T10
+description: DAG toleratedFailureCount stops scheduling after the limit is exceeded
+optional: true
+handler: |
+  Register a DAG named "earlyfailures" with maxConcurrency 1 and completionConfig
+  toleratedFailureCount 0. Register three step tasks in this order: "fail",
+  "never_one", and "never_two". fail has retries disabled and fails. never_one and
+  never_two must not start. Return the standard summary.
+invocations: |
+  - fail is the only task started because it is first in registration order. It
+    reaches a terminal FAILED state. failureCount 1 exceeds the tolerated count 0.
+    The scheduler starts no more tasks. The DAG returns FAILURE_TOLERANCE_EXCEEDED
+    with two tasks omitted from the statuses.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: FAILURE_TOLERANCE_EXCEEDED
+    statuses:
+      fail: FAILED
+    counts: [0, 1, 0, 3]
+    skipReasons: {}
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: earlyfailures
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${FAIL}
+    Name: fail
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepFailed
+    SubType: Step
+    EventId: 4
+    Id: ${FAIL}
+    Name: fail
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepFailedDetails: '*'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 5
+    Id: ${DAG}
+    Name: earlyfailures
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 6
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

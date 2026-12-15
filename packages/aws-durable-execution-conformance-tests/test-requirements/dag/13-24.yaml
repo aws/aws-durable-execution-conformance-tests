@@ -1,0 +1,118 @@
+---
+# 13.24: Nested DAG large result replays both envelopes
+# Plan task: T10
+description: Nested DAG large aggregate results replay through both envelopes
+optional: true
+handler: |
+  Register an outer DAG named "outerlarge" with maxConcurrency 1 and tasks in this
+  order: a nested DAG task "inner" and a step task "finish". Its "inner" task is a
+  nested DAG named "innerlarge" with tasks in this order: a step task "produce"
+  and a step task "digest". produce returns the 307200-byte string made by
+  repeating "0123456789". digest returns {length, sha256}. The outer finish depends
+  on inner, reads the nested DagResult, and returns the digest. After the outer DAG
+  returns, call a 1-second wait outside it. Return the standard summary with the
+  finish value.
+invocations: |
+  - The inner DagResult exceeds the checkpoint limit, so the inner container
+    checkpoints an envelope. The outer DagResult contains that large nested
+    result, so the outer container also checkpoints an envelope.
+  - The expected history asserts the deterministic task sequence and a wildcard
+    ContextSucceeded for each Dag container, as the large map requirement does. A
+    missing container checkpoint fails the match.
+  - The outside wait suspends the invocation. Replay reruns the outer DAG body
+    and then the inner DAG body. Every task reads its own checkpoint. The digest
+    proves that both nested values survived replay.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      inner: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    skipReasons: {}
+    values:
+      finish:
+        length: 307200
+        sha256: ec22d8e94cb576a203118888dabd14e7cbda9a714178f623068a12249035837c
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: outerlarge
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 3
+    Id: ${INNER_DAG}
+    Name: innerlarge
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 4
+    Id: ${PRODUCE}
+    Name: produce
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 5
+    Id: ${PRODUCE}
+    Name: produce
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 6
+    Id: ${DIGEST}
+    Name: digest
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 7
+    Id: ${DIGEST}
+    Name: digest
+    ParentId: ${INNER_DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails: '*'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 8
+    Id: ${INNER_DAG}
+    Name: innerlarge
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 9
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 10
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails: '*'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 11
+    Id: ${DAG}
+    Name: outerlarge
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'

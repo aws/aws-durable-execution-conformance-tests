@@ -1,0 +1,126 @@
+---
+# 13.1: DAG diamond
+# Plan task: T3
+description: DAG diamond runs a root, two branches, and a merge with stable task IDs
+optional: true
+handler: |
+  Register a DAG named "diamond" with maxConcurrency 1. Add the tasks in this order:
+  a step task "fetch", a step task "a", a step task "b", and a step task "merge".
+  "fetch" returns 10. "a" depends on fetch and returns 11. "b" depends on fetch and
+  returns 12. "merge" depends on a and b and returns 23. Return the standard summary
+  with values for all four tasks.
+invocations: |
+  - The DAG container starts. The steps run in registration order under maxConcurrency
+    1. fetch is the only ready task, so it starts first. a and b become ready together
+    when fetch reaches a terminal state. The start-order rule starts them in
+    registration order, a then b. merge becomes ready after both branches. Each step
+    is one native operation directly under the Dag container. The DAG returns
+    ALL_COMPLETED with four successful tasks.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      fetch: SUCCEEDED
+      a: SUCCEEDED
+      b: SUCCEEDED
+      merge: SUCCEEDED
+    counts: [4, 0, 0, 4]
+    skipReasons: {}
+    values:
+      fetch: 10
+      a: 11
+      b: 12
+      merge: 23
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: diamond
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${FETCH}
+    Name: fetch
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 4
+    Id: ${FETCH}
+    Name: fetch
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '10'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${A}
+    Name: a
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 6
+    Id: ${A}
+    Name: a
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '11'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 7
+    Id: ${B}
+    Name: b
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 8
+    Id: ${B}
+    Name: b
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '12'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 9
+    Id: ${MERGE}
+    Name: merge
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 10
+    Id: ${MERGE}
+    Name: merge
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '23'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 11
+    Id: ${DAG}
+    Name: diamond
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 12
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

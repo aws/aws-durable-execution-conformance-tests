@@ -1,0 +1,148 @@
+---
+# 13.15: DAG map task
+# Plan task: T7
+description: DAG map task runs its native iterations under the task container
+optional: true
+handler: |
+  Register a DAG named "mapdag". Add a map task "mapped" over ["a", "b"] with
+  maxConcurrency 1. Each item runs one native step that appends "!" and returns
+  the value. Add a step task "finish" that depends on mapped, verifies the ordered
+  results are ["a!", "b!"], and returns "done". Return the standard summary with
+  the finish value.
+invocations: |
+  - The map task records a Map container under the DAG. Each item has a
+    MapIteration container under map. The items run in index order because
+    maxConcurrency is 1. finish runs after the map completes.
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      mapped: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    skipReasons: {}
+    values:
+      finish: done
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: mapdag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: Map
+    EventId: 3
+    Id: ${MAPPED}
+    Name: mapped
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: ContextStarted
+    SubType: MapIteration
+    EventId: 4
+    Id: ${ITER_ZERO}
+    Name: map-item-0
+    ParentId: ${MAPPED}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${STEP_ZERO}
+    ParentId: ${ITER_ZERO}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 6
+    Id: ${STEP_ZERO}
+    ParentId: ${ITER_ZERO}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"a!"'
+  - EventType: ContextSucceeded
+    SubType: MapIteration
+    EventId: 7
+    Id: ${ITER_ZERO}
+    Name: map-item-0
+    ParentId: ${MAPPED}
+    EventTimestamp: '*'
+    ContextSucceededDetails:
+      Result:
+        Payload: '"a!"'
+  - EventType: ContextStarted
+    SubType: MapIteration
+    EventId: 8
+    Id: ${ITER_ONE}
+    Name: map-item-1
+    ParentId: ${MAPPED}
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 9
+    Id: ${STEP_ONE}
+    ParentId: ${ITER_ONE}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 10
+    Id: ${STEP_ONE}
+    ParentId: ${ITER_ONE}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"b!"'
+  - EventType: ContextSucceeded
+    SubType: MapIteration
+    EventId: 11
+    Id: ${ITER_ONE}
+    Name: map-item-1
+    ParentId: ${MAPPED}
+    EventTimestamp: '*'
+    ContextSucceededDetails:
+      Result:
+        Payload: '"b!"'
+  - EventType: ContextSucceeded
+    SubType: Map
+    EventId: 12
+    Id: ${MAPPED}
+    Name: mapped
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 13
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 14
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"done"'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 15
+    Id: ${DAG}
+    Name: mapdag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 16
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

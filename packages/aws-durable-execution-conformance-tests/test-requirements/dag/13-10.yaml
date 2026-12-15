@@ -1,0 +1,63 @@
+---
+# 13.10: DAG runIf predicate abort
+# Plan task: T5
+description: DAG aborts with DagPredicateError when a runIf predicate throws
+optional: true
+handler: |
+  Register a DAG named "abortdag" with maxConcurrency 1. Add a step task "gate"
+  that returns 1. Add a step task "guarded" that depends on gate. Its runIf throws
+  an error with message "predicate boom". Add a step task "refund" with an ordering
+  dependency on guarded and trigger ALL_FAILED. Neither guarded nor refund may run.
+  Return no normal DAG summary because the execution must fail.
+invocations: |
+  - gate succeeds. The scheduler evaluates guarded's runIf. It throws. guarded
+    gets no terminal state. The scheduler starts no further task, so refund does
+    not run. The DAG container records ContextFailed with DagPredicateError
+    (DagPredicateException in Java), and the execution fails.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: FAILED
+  Error:
+    ErrorType: '${/(?i)dag.*predicate.*/}'
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: abortdag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${GATE}
+    Name: gate
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 4
+    Id: ${GATE}
+    Name: gate
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '1'
+  - EventType: ContextFailed
+    SubType: Dag
+    EventId: 5
+    Id: ${DAG}
+    Name: abortdag
+    EventTimestamp: '*'
+    ContextFailedDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 6
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}
+  - EventType: ExecutionFailed
+    EventId: 7
+    EventTimestamp: '*'
+    ExecutionFailedDetails: '*'

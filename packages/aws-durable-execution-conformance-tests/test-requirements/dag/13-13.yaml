@@ -1,0 +1,105 @@
+---
+# 13.13: DAG waitForCondition task
+# Plan task: T6
+description: DAG waitForCondition task polls and resumes to a terminal state
+optional: true
+handler: |
+  Register a DAG named "conditiondag". Add a waitForCondition task "poll" with
+  initial integer state 0. Each check adds 1. The wait strategy continues after
+  1 second while the new state is below 2 and completes at 2. Add a step task
+  "finish" with an ordering dependency on poll. finish returns 2. Return the
+  standard summary with the poll and finish values.
+invocations: |
+  - The first check returns 1 and suspends. The second check returns 2 and
+    completes. finish then runs. The DAG returns ALL_COMPLETED.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      poll: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    skipReasons: {}
+    values:
+      poll: 2
+      finish: 2
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: conditiondag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: WaitForCondition
+    EventId: 3
+    Id: ${POLL}
+    Name: poll
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: WaitForCondition
+    EventId: 4
+    Id: ${POLL}
+    Name: poll
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '1'
+  - EventType: InvocationCompleted
+    EventId: 5
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}
+  - EventType: StepStarted
+    SubType: WaitForCondition
+    EventId: 6
+    Id: ${POLL}
+    Name: poll
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: WaitForCondition
+    EventId: 7
+    Id: ${POLL}
+    Name: poll
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '2'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 8
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 9
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '2'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 10
+    Id: ${DAG}
+    Name: conditiondag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 11
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

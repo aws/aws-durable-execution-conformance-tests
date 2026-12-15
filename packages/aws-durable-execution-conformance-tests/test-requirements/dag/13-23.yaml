@@ -1,0 +1,105 @@
+---
+# 13.23: DAG large result replays through the envelope
+# Plan task: T10
+description: DAG large aggregate result is replayed after a later suspend
+optional: true
+handler: |
+  Register a DAG named "largedag" with maxConcurrency 1 and tasks in this order:
+  a step task "produce", a step task "digest", and a step task "finish". produce
+  returns the 307200-byte ASCII string made by repeating "0123456789". digest
+  depends on produce and returns {length, sha256} for that string. finish depends
+  on digest and returns the same object. After the DAG returns, call a 1-second
+  wait outside the DAG. Return the standard summary with digest and finish values.
+  Do not return the large string from the handler.
+invocations: |
+  - The DAG result exceeds the checkpoint limit because it contains produce's
+    result. The DAG container therefore checkpoints an envelope with counts,
+    completionReason, and STARTED names, not per-task results.
+  - The expected history asserts the deterministic step sequence and the Dag
+    ContextSucceeded event with a wildcard payload, as the large map requirement
+    does. A missing container checkpoint fails the match.
+  - The outside wait suspends the invocation. Replay runs the DAG body again.
+    produce, digest, and finish read their own checkpoints and do not run their
+    bodies. The digest proves that the large value survived replay.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      produce: SUCCEEDED
+      digest: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [3, 0, 0, 3]
+    skipReasons: {}
+    values:
+      digest:
+        length: 307200
+        sha256: ec22d8e94cb576a203118888dabd14e7cbda9a714178f623068a12249035837c
+      finish:
+        length: 307200
+        sha256: ec22d8e94cb576a203118888dabd14e7cbda9a714178f623068a12249035837c
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: largedag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${PRODUCE}
+    Name: produce
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 4
+    Id: ${PRODUCE}
+    Name: produce
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 5
+    Id: ${DIGEST}
+    Name: digest
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 6
+    Id: ${DIGEST}
+    Name: digest
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails: '*'
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 7
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 8
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails: '*'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 9
+    Id: ${DAG}
+    Name: largedag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'

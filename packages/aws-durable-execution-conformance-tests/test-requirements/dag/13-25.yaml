@@ -1,0 +1,140 @@
+---
+# 13.25: DAG step retry
+# Plan task: T3
+# Extra scenario: this is beyond the T3 acceptance list. It checks native step retry
+# under a DAG task, including the attempts and the downstream step.
+description: DAG step task uses its native retry policy and passes the result downstream
+optional: true
+handler: |
+  Register a DAG named "retrydag" with maxConcurrency 1 and tasks in this order:
+  a step task "flaky" and a step task "finish". flaky fails on its first two
+  attempts and returns "ok" on the third. Configure a retry policy that allows
+  exactly three attempts with a 1-second delay between attempts. finish depends on
+  flaky and returns "done". Return the standard summary with both values.
+invocations: |
+  - flaky records StepStarted and StepFailed for attempt 1, then the invocation
+    completes. Replay records attempt 2 the same way. Replay then records
+    StepStarted and StepSucceeded for attempt 3. The retry behavior is the native
+    step behavior, not a DAG retry wrapper. finish receives "ok" and returns
+    "done". The DAG returns ALL_COMPLETED.
+AsyncInvoke: true
+Input: {}
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      flaky: SUCCEEDED
+      finish: SUCCEEDED
+    counts: [2, 0, 0, 2]
+    skipReasons: {}
+    values:
+      flaky: ok
+      finish: done
+ExpectedExecutionHistory:
+  - EventType: ContextStarted
+    SubType: Dag
+    EventId: 2
+    Id: ${DAG}
+    Name: retrydag
+    EventTimestamp: '*'
+    ContextStartedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 3
+    Id: ${FLAKY}
+    Name: flaky
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepFailed
+    SubType: Step
+    EventId: 4
+    Id: ${FLAKY}
+    Name: flaky
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepFailedDetails:
+      Error:
+        Payload: {}
+      RetryDetails:
+        CurrentAttempt: 1
+        NextAttemptDelaySeconds: '*'
+  - EventType: InvocationCompleted
+    EventId: 5
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 6
+    Id: ${FLAKY}
+    Name: flaky
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepFailed
+    SubType: Step
+    EventId: 7
+    Id: ${FLAKY}
+    Name: flaky
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepFailedDetails:
+      Error:
+        Payload: {}
+      RetryDetails:
+        CurrentAttempt: 2
+        NextAttemptDelaySeconds: '*'
+  - EventType: InvocationCompleted
+    EventId: 8
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 9
+    Id: ${FLAKY}
+    Name: flaky
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 10
+    Id: ${FLAKY}
+    Name: flaky
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"ok"'
+      RetryDetails:
+        CurrentAttempt: 3
+  - EventType: StepStarted
+    SubType: Step
+    EventId: 11
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepStartedDetails: {}
+  - EventType: StepSucceeded
+    SubType: Step
+    EventId: 12
+    Id: ${FINISH}
+    Name: finish
+    ParentId: ${DAG}
+    EventTimestamp: '*'
+    StepSucceededDetails:
+      Result:
+        Payload: '"done"'
+  - EventType: ContextSucceeded
+    SubType: Dag
+    EventId: 13
+    Id: ${DAG}
+    Name: retrydag
+    EventTimestamp: '*'
+    ContextSucceededDetails: '*'
+  - EventType: InvocationCompleted
+    EventId: 14
+    EventTimestamp: '*'
+    InvocationCompletedDetails: {}

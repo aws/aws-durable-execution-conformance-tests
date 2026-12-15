@@ -1,0 +1,159 @@
+---
+# 13.3: DAG task IDs are stable across completion orders
+# Plan task: T3
+# Runner: requires the cross-run Executions field from PR #235
+description: DAG task IDs are name-based and do not depend on completion order
+optional: true
+handler: |
+  Register a DAG named "stable_ids" with maxConcurrency 4 and tasks in this order:
+  a wait task "slow", a wait task "fast", a step task "after_slow", a step task
+  "after_fast", and a step task "merge". after_slow depends only on slow and
+  returns "slow". after_fast depends only on fast and returns "fast". merge depends
+  on both and returns "merged". Return the standard summary. The first execution
+  uses a 2-second slow wait and a 1-second fast wait. The second execution uses a
+  1-second slow wait and a 2-second fast wait. Start both waits in the first
+  invocation of each execution.
+invocations: |
+  - The runner invokes the handler twice. Both executions register the tasks in the
+    same order. Only the wait durations differ.
+  - In the first execution, fast completes first. after_fast becomes ready and runs
+    before after_slow. In the second execution, slow completes first. after_slow
+    becomes ready and runs before after_fast. Completion order of concurrent tasks is
+    not part of the contract.
+  - Both executions start slow then fast in registration order. The histories assert
+    those start events. They also assert the after_slow, after_fast, and merge start
+    events. Each task name binds one shared placeholder. Both executions use one
+    placeholder scope. The second execution must bind the same task IDs as the first
+    for the same task names. A different ID fails the requirement. The start EventIds
+    follow each execution's completion order, so they differ between executions.
+  - Each execution returns ALL_COMPLETED.
+AsyncInvoke: true
+ExpectedResult:
+  ExecutionStatus: SUCCEEDED
+  Result:
+    reason: ALL_COMPLETED
+    statuses:
+      slow: SUCCEEDED
+      fast: SUCCEEDED
+      after_slow: SUCCEEDED
+      after_fast: SUCCEEDED
+      merge: SUCCEEDED
+    counts: [5, 0, 0, 5]
+    skipReasons: {}
+    values:
+      merge: merged
+Executions:
+  - Input:
+      slowSeconds: 2
+      fastSeconds: 1
+    ExpectedExecutionHistory:
+      - EventType: ContextStarted
+        SubType: Dag
+        EventId: 2
+        Id: ${DAG}
+        Name: stable_ids
+        EventTimestamp: '*'
+        ContextStartedDetails: {}
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 3
+        Id: ${SLOW}
+        Name: slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 2
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 4
+        Id: ${FAST}
+        Name: fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 1
+      - EventType: InvocationCompleted
+        EventId: 5
+        EventTimestamp: '*'
+        InvocationCompletedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 7
+        Id: ${AFTER_FAST}
+        Name: after_fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 11
+        Id: ${AFTER_SLOW}
+        Name: after_slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 13
+        Id: ${MERGE}
+        Name: merge
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+  - Input:
+      slowSeconds: 1
+      fastSeconds: 2
+    ExpectedExecutionHistory:
+      - EventType: ContextStarted
+        SubType: Dag
+        EventId: 2
+        Id: ${DAG}
+        Name: stable_ids
+        EventTimestamp: '*'
+        ContextStartedDetails: {}
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 3
+        Id: ${SLOW}
+        Name: slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 1
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 4
+        Id: ${FAST}
+        Name: fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 2
+      - EventType: InvocationCompleted
+        EventId: 5
+        EventTimestamp: '*'
+        InvocationCompletedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 7
+        Id: ${AFTER_SLOW}
+        Name: after_slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 11
+        Id: ${AFTER_FAST}
+        Name: after_fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 13
+        Id: ${MERGE}
+        Name: merge
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
