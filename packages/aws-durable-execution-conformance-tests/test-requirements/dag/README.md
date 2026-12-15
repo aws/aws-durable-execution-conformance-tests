@@ -19,6 +19,14 @@ per-operation task methods.
 Every operation callback takes `deps` first. This applies to tasks with no deps.
 An ordering-only dependency adds no entry to `deps`.
 
+## Callback task history
+
+A waitForCallback task uses the native one-level shape. The `WaitForCallback`
+context carries the task name and explicit task ID. Its `ParentId` is the DAG
+context. `CallbackStarted`, the submitter step events, and `CallbackSucceeded`
+use the `WaitForCallback` context as their parent. No `SubType: Callback` context
+wraps the `WaitForCallback` context.
+
 ## Requirement IDs
 
 The suite uses the `13` prefix. The `10` prefix already belongs to the plugin

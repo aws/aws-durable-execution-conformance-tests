@@ -1,7 +1,7 @@
 ---
-# 13.17: DAG callback task two-level shape
+# 13.17: DAG callback task one-level shape
 # Plan task: T8
-description: DAG callback task uses the native callback container shape
+description: DAG callback task uses the native wait-for-callback shape
 optional: true
 handler: |
   Register a DAG named "callbackdag". Add a waitForCallback task "approval". Its
@@ -9,11 +9,11 @@ handler: |
   that depends on approval and returns the callback payload. Return the standard
   summary with both values.
 invocations: |
-  - The callback task records an outer Context with SubType Callback under the
-    DAG. It holds a WaitForCallback context with the same task name. The inner
-    context holds CallbackStarted and the submitter step. The invocation then
-    suspends. The external system completes the callback with success.
-  - Replay records CallbackSucceeded, completes the inner and outer contexts,
+  - The callback task starts one WaitForCallback context under the DAG with the
+    task name and explicit task ID. The context holds CallbackStarted and the
+    submitter step. The invocation then suspends. The external system completes
+    the callback with success.
+  - Replay records CallbackSucceeded, completes the WaitForCallback context,
     runs finish, and returns ALL_COMPLETED.
 AsyncInvoke: true
 Variables:
@@ -45,75 +45,59 @@ ExpectedExecutionHistory:
     EventTimestamp: '*'
     ContextStartedDetails: {}
   - EventType: ContextStarted
-    SubType: Callback
+    SubType: WaitForCallback
     EventId: 3
-    Id: ${APPROVAL_OUTER}
+    Id: ${APPROVAL}
     Name: approval
     ParentId: ${DAG}
     EventTimestamp: '*'
     ContextStartedDetails: {}
-  - EventType: ContextStarted
-    SubType: WaitForCallback
-    EventId: 4
-    Id: ${APPROVAL_INNER}
-    Name: approval
-    ParentId: ${APPROVAL_OUTER}
-    EventTimestamp: '*'
-    ContextStartedDetails: {}
   - EventType: CallbackStarted
     SubType: Callback
-    EventId: 5
+    EventId: 4
     Id: ${CALLBACK}
-    ParentId: ${APPROVAL_INNER}
+    ParentId: ${APPROVAL}
     EventTimestamp: '*'
     CallbackStartedDetails:
       CallbackId: '*'
   - EventType: StepStarted
     SubType: Step
-    EventId: 6
+    EventId: 5
     Id: ${SUBMITTER}
-    ParentId: ${APPROVAL_INNER}
+    ParentId: ${APPROVAL}
     EventTimestamp: '*'
     StepStartedDetails: '*'
   - EventType: StepSucceeded
     SubType: Step
-    EventId: 7
+    EventId: 6
     Id: ${SUBMITTER}
-    ParentId: ${APPROVAL_INNER}
+    ParentId: ${APPROVAL}
     EventTimestamp: '*'
     StepSucceededDetails: '*'
   - EventType: InvocationCompleted
-    EventId: 8
+    EventId: 7
     EventTimestamp: '*'
     InvocationCompletedDetails: {}
   - EventType: CallbackSucceeded
     SubType: Callback
-    EventId: 9
+    EventId: 8
     Id: ${CALLBACK}
-    ParentId: ${APPROVAL_INNER}
+    ParentId: ${APPROVAL}
     EventTimestamp: '*'
     CallbackSucceededDetails:
       Result:
         Payload: '"${CB_PAYLOAD}"'
   - EventType: ContextSucceeded
     SubType: WaitForCallback
-    EventId: 10
-    Id: ${APPROVAL_INNER}
-    Name: approval
-    ParentId: ${APPROVAL_OUTER}
-    EventTimestamp: '*'
-    ContextSucceededDetails: '*'
-  - EventType: ContextSucceeded
-    SubType: Callback
-    EventId: 11
-    Id: ${APPROVAL_OUTER}
+    EventId: 9
+    Id: ${APPROVAL}
     Name: approval
     ParentId: ${DAG}
     EventTimestamp: '*'
     ContextSucceededDetails: '*'
   - EventType: StepStarted
     SubType: Step
-    EventId: 12
+    EventId: 10
     Id: ${FINISH}
     Name: finish
     ParentId: ${DAG}
@@ -121,7 +105,7 @@ ExpectedExecutionHistory:
     StepStartedDetails: {}
   - EventType: StepSucceeded
     SubType: Step
-    EventId: 13
+    EventId: 11
     Id: ${FINISH}
     Name: finish
     ParentId: ${DAG}
@@ -131,12 +115,12 @@ ExpectedExecutionHistory:
         Payload: '"${CB_PAYLOAD}"'
   - EventType: ContextSucceeded
     SubType: Dag
-    EventId: 14
+    EventId: 12
     Id: ${DAG}
     Name: callbackdag
     EventTimestamp: '*'
     ContextSucceededDetails: '*'
   - EventType: InvocationCompleted
-    EventId: 15
+    EventId: 13
     EventTimestamp: '*'
     InvocationCompletedDetails: {}
