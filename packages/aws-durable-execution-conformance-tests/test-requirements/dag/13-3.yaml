@@ -21,9 +21,11 @@ invocations: |
     becomes ready and runs before after_fast. Completion order of concurrent tasks is
     not part of the contract.
   - Both executions start slow then fast in registration order. The histories assert
-    those start events and bind the task ID placeholders. Both executions use one
+    those start events. They also assert the after_slow, after_fast, and merge start
+    events. Each task name binds one shared placeholder. Both executions use one
     placeholder scope. The second execution must bind the same task IDs as the first
-    for the same task names. A different ID fails the requirement.
+    for the same task names. A different ID fails the requirement. The start EventIds
+    follow each execution's completion order, so they differ between executions.
   - Each execution returns ALL_COMPLETED.
 AsyncInvoke: true
 ExpectedResult:
@@ -74,6 +76,30 @@ Executions:
         EventId: 5
         EventTimestamp: '*'
         InvocationCompletedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 7
+        Id: ${AFTER_FAST}
+        Name: after_fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 11
+        Id: ${AFTER_SLOW}
+        Name: after_slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 13
+        Id: ${MERGE}
+        Name: merge
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
   - Input:
       slowSeconds: 1
       fastSeconds: 2
@@ -107,3 +133,27 @@ Executions:
         EventId: 5
         EventTimestamp: '*'
         InvocationCompletedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 7
+        Id: ${AFTER_SLOW}
+        Name: after_slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 11
+        Id: ${AFTER_FAST}
+        Name: after_fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}
+      - EventType: StepStarted
+        SubType: Step
+        EventId: 13
+        Id: ${MERGE}
+        Name: merge
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        StepStartedDetails: {}

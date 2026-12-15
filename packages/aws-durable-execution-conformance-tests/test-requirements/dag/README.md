@@ -118,9 +118,10 @@ Requirement `13-3` runs the same handler twice with different completion orders.
 Requirement `13-4` is merged into `13-3`.
 
 The two `Executions` entries set different wait durations. They share one
-placeholder scope. The wait task IDs bind in the first execution. The second
-execution must bind the same task IDs for the same task names. A difference fails
-the requirement.
+placeholder scope. The wait task IDs bind in the first execution. The histories also
+assert the `after_slow`, `after_fast`, and `merge` start events with shared
+placeholders. The second execution must bind the same task ID for each task name.
+A difference fails the requirement.
 
 This requirement needs the runner change from PR #235. The runner on `main` does
 not support `Executions`.
