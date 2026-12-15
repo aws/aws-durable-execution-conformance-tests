@@ -13,8 +13,8 @@ waitForCallback, and `dag` for a nested DAG. Method names follow each SDK's nati
 names. Go uses package functions because Go methods cannot have type parameters.
 
 Each public method registers exactly one task. The task name is the operation
-name. The task adds no operation of its own. Do not use an internal registration
-path or an operation builder.
+name. The task adds no operation of its own. Requirements use only the public
+per-operation task methods.
 
 Every operation callback takes `deps` first. This applies to tasks with no deps.
 An ordering-only dependency adds no entry to `deps`.
