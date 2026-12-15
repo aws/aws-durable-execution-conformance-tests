@@ -5,10 +5,10 @@ description: DAG drains independent tasks after a failure and returns COMPLETED_
 optional: true
 handler: |
   Register a DAG named "drain" with maxConcurrency 1 and three independent step
-  tasks. Register the tasks in this order: source, audit_one, audit_two. Configure
-  every step with retries disabled. "source" fails with a fixed error.
-  "audit_one" and "audit_two" succeed and return 1 and 2. Return the standard
-  summary with values for the two successful tasks.
+  tasks: "source", "audit_one", and "audit_two". Register them in that order.
+  Configure every step task with retries disabled. "source" fails with a fixed
+  error. "audit_one" and "audit_two" succeed and return 1 and 2. Return the
+  standard summary with values for the two successful tasks.
 invocations: |
   - All three tasks are ready from the start. The start-order rule starts them in
     registration order under maxConcurrency 1. source fails after one attempt. The

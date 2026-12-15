@@ -7,10 +7,10 @@ description: DAG step task uses its native retry policy and passes the result do
 optional: true
 handler: |
   Register a DAG named "retrydag" with maxConcurrency 1 and tasks in this order:
-  flaky, finish. flaky is a step that fails on its first two attempts and returns
-  "ok" on the third. Configure a retry policy that allows exactly three attempts
-  with a 1-second delay between attempts. finish depends on flaky and returns
-  "done". Return the standard summary with both values.
+  a step task "flaky" and a step task "finish". flaky fails on its first two
+  attempts and returns "ok" on the third. Configure a retry policy that allows
+  exactly three attempts with a 1-second delay between attempts. finish depends on
+  flaky and returns "done". Return the standard summary with both values.
 invocations: |
   - flaky records StepStarted and StepFailed for attempt 1, then the invocation
     completes. Replay records attempt 2 the same way. Replay then records

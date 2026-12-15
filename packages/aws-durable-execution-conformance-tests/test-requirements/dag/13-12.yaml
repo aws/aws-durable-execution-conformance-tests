@@ -4,9 +4,10 @@
 description: DAG invoke task suspends and returns the target function result
 optional: true
 handler: |
-  Register a DAG named "invokedag". call is an invoke task that invokes the
-  template's echo target function with the input string. finish depends on call
-  and returns the invoked value. Return the standard summary with both values.
+  Register a DAG named "invokedag". Add an invoke task "call" that invokes the
+  template's echo target function with the input string. Add a step task "finish"
+  that depends on call and returns the invoked value. Return the standard summary
+  with both values.
 invocations: |
   - The first invocation checkpoints ChainedInvokeStarted and suspends. The echo
     target returns the input. Replay checkpoints ChainedInvokeSucceeded. finish

@@ -4,10 +4,10 @@
 description: DAG runIf skips non-matching branches without operation events
 optional: true
 handler: |
-  Register a DAG named "runif" with maxConcurrency 1 and tasks in this order:
+  Register a DAG named "runif" with maxConcurrency 1 and step tasks in this order:
   classify, publish, review, block. classify returns "review". publish, review, and
   block each depend on classify. Their runIf predicates run only when classify
-  returns their own name. Each step returns its own name. Return the standard
+  returns their own name. Each step task returns its own name. Return the standard
   summary.
 invocations: |
   - classify succeeds. publish and block are skipped with reason RUN_IF_PREDICATE

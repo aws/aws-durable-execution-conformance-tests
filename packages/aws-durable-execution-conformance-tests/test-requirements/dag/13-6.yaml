@@ -4,9 +4,10 @@
 description: DAG after dependencies order tasks without adding callback values
 optional: true
 handler: |
-  Register a DAG named "ordering". The "first" step returns 1. The "second" step
-  has no data dependencies, calls after(first), and returns 2. The second step's
-  callback must use the no-deps callback shape. Return the standard summary.
+  Register a DAG named "ordering". Add a step task "first" that returns 1. Add a
+  step task "second" that has no data dependencies, calls after(first), and returns
+  2. The second callback takes deps first. Its deps contain no entry for first.
+  Return the standard summary.
 invocations: |
   - second becomes ready only after first reaches a terminal state. The ordering
     edge does not add first to second's resolved deps. Both tasks succeed.

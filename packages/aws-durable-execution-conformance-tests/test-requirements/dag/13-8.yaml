@@ -4,12 +4,13 @@
 description: DAG compensation runs ALL_FAILED and ALL_DONE tasks after a failure
 optional: true
 handler: |
-  Register a DAG named "compensation" with maxConcurrency 1 and tasks in this order:
-  charge, fulfill, refund, audit. Configure charge with retries disabled. charge
-  fails. fulfill depends on charge with the default trigger and is skipped. refund
-  depends on charge with trigger ALL_FAILED and returns "refunded". audit depends on
-  charge with trigger ALL_DONE, reads its failed dependency, observes no value, and
-  returns "absent". Return the standard summary with refund and audit values.
+  Register a DAG named "compensation" with maxConcurrency 1 and step tasks in this
+  order: charge, fulfill, refund, audit. Configure charge with retries disabled.
+  charge fails. fulfill depends on charge with the default trigger and is skipped.
+  refund depends on charge with trigger ALL_FAILED and returns "refunded". audit
+  depends on charge with trigger ALL_DONE and returns "absent". Its callback takes
+  deps first and observes no value for charge. Return the standard summary with
+  refund and audit values.
 invocations: |
   - charge fails after one attempt. fulfill emits no events and records skip reason
     TRIGGER_RULE. refund runs because all its upstream tasks failed. audit runs

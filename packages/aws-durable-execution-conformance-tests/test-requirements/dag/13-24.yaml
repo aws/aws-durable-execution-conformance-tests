@@ -5,12 +5,13 @@ description: Nested DAG large aggregate results replay through both envelopes
 optional: true
 handler: |
   Register an outer DAG named "outerlarge" with maxConcurrency 1 and tasks in this
-  order: inner, finish. Its "inner" task is a nested DAG named "innerlarge" with
-  tasks in this order: produce, digest. The inner DAG has a produce step that
-  returns the 307200-byte string made by repeating "0123456789", and a digest
-  step that returns {length, sha256}. The outer finish depends on inner, reads the
-  nested DagResult, and returns the digest. After the outer DAG returns, call a
-  1-second wait outside it. Return the standard summary with the finish value.
+  order: a nested DAG task "inner" and a step task "finish". Its "inner" task is a
+  nested DAG named "innerlarge" with tasks in this order: a step task "produce"
+  and a step task "digest". produce returns the 307200-byte string made by
+  repeating "0123456789". digest returns {length, sha256}. The outer finish depends
+  on inner, reads the nested DagResult, and returns the digest. After the outer DAG
+  returns, call a 1-second wait outside it. Return the standard summary with the
+  finish value.
 invocations: |
   - The inner DagResult exceeds the checkpoint limit, so the inner container
     checkpoints an envelope. The outer DagResult contains that large nested

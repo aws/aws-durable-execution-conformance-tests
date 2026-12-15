@@ -5,9 +5,9 @@ description: DAG toleratedFailureCount stops scheduling after the limit is excee
 optional: true
 handler: |
   Register a DAG named "earlyfailures" with maxConcurrency 1 and completionConfig
-  toleratedFailureCount 0. Register the tasks in this order: fail, never_one,
-  never_two. fail has retries disabled and fails. never_one and never_two must not
-  start. Return the standard summary.
+  toleratedFailureCount 0. Register three step tasks in this order: "fail",
+  "never_one", and "never_two". fail has retries disabled and fails. never_one and
+  never_two must not start. Return the standard summary.
 invocations: |
   - fail is the only task started because it is first in registration order. It
     reaches a terminal FAILED state. failureCount 1 exceeds the tolerated count 0.

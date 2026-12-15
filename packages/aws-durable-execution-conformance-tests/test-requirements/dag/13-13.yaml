@@ -4,11 +4,11 @@
 description: DAG waitForCondition task polls and resumes to a terminal state
 optional: true
 handler: |
-  Register a DAG named "conditiondag". poll is a waitForCondition task with
+  Register a DAG named "conditiondag". Add a waitForCondition task "poll" with
   initial integer state 0. Each check adds 1. The wait strategy continues after
-  1 second while the new state is below 2 and completes at 2. finish has an
-  ordering dependency on poll and returns 2. Return the standard summary with the
-  poll and finish values.
+  1 second while the new state is below 2 and completes at 2. Add a step task
+  "finish" with an ordering dependency on poll. finish returns 2. Return the
+  standard summary with the poll and finish values.
 invocations: |
   - The first check returns 1 and suspends. The second check returns 2 and
     completes. finish then runs. The DAG returns ALL_COMPLETED.

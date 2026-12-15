@@ -5,13 +5,13 @@ description: Nested DAG runs in its own Dag container under the outer DAG
 optional: true
 handler: |
   Register an outer DAG named "outer" with maxConcurrency 1 and tasks in this
-  order: shared, inner, finish. The outer "shared" step returns 10. The "inner"
-  task is a nested DAG named "inner" with tasks in this order: shared, join. The
-  nested DAG also has a "shared" step and a "join" step that depends on the nested
-  shared step. Both inner steps return their input plus one. The nested join
-  returns 12. finish depends on inner and returns 12. Return the standard summary
-  for the outer tasks. Scope isolation of equal task names is covered by the T9
-  unit test, not by this history requirement.
+  order: a step task "shared", a nested DAG task "inner", and a step task "finish".
+  The outer "shared" returns 10. The "inner" task is a nested DAG named "inner"
+  with tasks in this order: a step task "shared" and a step task "join". "join"
+  depends on the nested shared step. Both inner steps return their input plus one.
+  The nested join returns 12. finish depends on inner and returns 12. Return the
+  standard summary for the outer tasks. Scope isolation of equal task names is
+  covered by the T9 unit test, not by this history requirement.
 invocations: |
   - The outer shared step runs directly under the outer Dag container. The inner
     task records a second Dag container under the outer DAG. The nested shared

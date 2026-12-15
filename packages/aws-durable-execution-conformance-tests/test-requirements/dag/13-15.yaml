@@ -4,10 +4,11 @@
 description: DAG map task runs its native iterations under the task container
 optional: true
 handler: |
-  Register a DAG named "mapdag". mapped is a map task over ["a", "b"] with
-  maxConcurrency 1. Each item runs one step that appends "!" and returns the
-  value. finish depends on mapped, verifies the ordered results are ["a!", "b!"],
-  and returns "done". Return the standard summary with the finish value.
+  Register a DAG named "mapdag". Add a map task "mapped" over ["a", "b"] with
+  maxConcurrency 1. Each item runs one native step that appends "!" and returns
+  the value. Add a step task "finish" that depends on mapped, verifies the ordered
+  results are ["a!", "b!"], and returns "done". Return the standard summary with
+  the finish value.
 invocations: |
   - The map task records a Map container under the DAG. Each item has a
     MapIteration container under map. The items run in index order because

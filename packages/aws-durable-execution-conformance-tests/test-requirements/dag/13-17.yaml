@@ -4,9 +4,10 @@
 description: DAG callback task uses the native callback container shape
 optional: true
 handler: |
-  Register a DAG named "callbackdag". approval is a callback task. Its submitter
-  sends the callback ID to the external system. finish depends on approval and
-  returns the callback payload. Return the standard summary with both values.
+  Register a DAG named "callbackdag". Add a waitForCallback task "approval". Its
+  submitter sends the callback ID to the external system. Add a step task "finish"
+  that depends on approval and returns the callback payload. Return the standard
+  summary with both values.
 invocations: |
   - The callback task records an outer Context with SubType Callback under the
     DAG. It holds a WaitForCallback context with the same task name. The inner

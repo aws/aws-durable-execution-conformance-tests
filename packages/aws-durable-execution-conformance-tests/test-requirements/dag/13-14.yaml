@@ -4,9 +4,10 @@
 description: DAG child-context task keeps its native container and returns its result
 optional: true
 handler: |
-  Register a DAG named "childdag". child is a runInChildContext task. Its body
-  runs one step that returns 42 and returns that step result. finish depends on
-  child and returns 42. Return the standard summary with both values.
+  Register a DAG named "childdag". Add a runInChildContext task "child". Its body
+  runs one native step that returns 42. The child task returns that step result.
+  Add a step task "finish" that depends on child and returns 42. Return the
+  standard summary with both values.
 invocations: |
   - The child task records ContextStarted with SubType RunInChildContext directly
     under the DAG. Its inner step has the child container as ParentId. The child

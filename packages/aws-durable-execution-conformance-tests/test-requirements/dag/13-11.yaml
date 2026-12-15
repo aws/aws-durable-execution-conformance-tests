@@ -4,9 +4,9 @@
 description: DAG wait task suspends the invocation and resumes under its task name
 optional: true
 handler: |
-  Register a DAG named "waitdag". pause is a wait task of 1 second. finish is a
-  step with an ordering dependency on pause and returns "done". Return the
-  standard summary with the finish value.
+  Register a DAG named "waitdag". Add a wait task "pause" of 1 second. Add a step
+  task "finish" with an ordering dependency on pause. finish returns "done".
+  Return the standard summary with the finish value.
 invocations: |
   - The first invocation starts the DAG, checkpoints WaitStarted for pause, and
     suspends. After the wait completes, replay checkpoints WaitSucceeded. finish

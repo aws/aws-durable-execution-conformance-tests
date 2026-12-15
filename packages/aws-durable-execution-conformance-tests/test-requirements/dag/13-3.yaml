@@ -1,29 +1,31 @@
 ---
-# 13.3: DAG task IDs are stable with slow then fast completion
+# 13.3: DAG task IDs are stable across completion orders
 # Plan task: T3
-# Cross-run pair: compare task IDs with 13-4
-description: DAG task IDs are name-based when the slow task completes last
+# Runner: requires the cross-run Executions field from PR #235
+description: DAG task IDs are name-based and do not depend on completion order
 optional: true
 handler: |
   Register a DAG named "stable_ids" with maxConcurrency 4 and tasks in this order:
-  slow wait, fast wait, after_slow, after_fast, merge. Give slow a 2-second wait and
-  fast a 1-second wait. after_slow depends only on slow and returns "slow".
-  after_fast depends only on fast and returns "fast". merge depends on both and
-  returns "merged". Return the standard summary. Start both waits in the first
-  invocation.
+  a wait task "slow", a wait task "fast", a step task "after_slow", a step task
+  "after_fast", and a step task "merge". after_slow depends only on slow and
+  returns "slow". after_fast depends only on fast and returns "fast". merge depends
+  on both and returns "merged". Return the standard summary. The first execution
+  uses a 2-second slow wait and a 1-second fast wait. The second execution uses a
+  1-second slow wait and a 2-second fast wait. Start both waits in the first
+  invocation of each execution.
 invocations: |
-  - slow and fast are ready from the start. The start-order rule starts them in
-    registration order, slow then fast. Both waits suspend the first invocation.
-    The fast wait completes first. after_fast becomes ready and runs. The slow wait
-    completes later and after_slow runs. Completion order of concurrent tasks is not
-    part of the contract, so this file asserts only the start events fixed by the
-    start-order rule. The DAG returns ALL_COMPLETED.
-  - The cross-run check compares Id for every task name with 13-4. The expected IDs
-    must be equal for equal names. Placeholders bind the initial wait IDs here.
+  - The runner invokes the handler twice. Both executions register the tasks in the
+    same order. Only the wait durations differ.
+  - In the first execution, fast completes first. after_fast becomes ready and runs
+    before after_slow. In the second execution, slow completes first. after_slow
+    becomes ready and runs before after_fast. Completion order of concurrent tasks is
+    not part of the contract.
+  - Both executions start slow then fast in registration order. The histories assert
+    those start events and bind the task ID placeholders. Both executions use one
+    placeholder scope. The second execution must bind the same task IDs as the first
+    for the same task names. A different ID fails the requirement.
+  - Each execution returns ALL_COMPLETED.
 AsyncInvoke: true
-Input:
-  slowSeconds: 2
-  fastSeconds: 1
 ExpectedResult:
   ExecutionStatus: SUCCEEDED
   Result:
@@ -38,33 +40,70 @@ ExpectedResult:
     skipReasons: {}
     values:
       merge: merged
-ExpectedExecutionHistory:
-  - EventType: ContextStarted
-    SubType: Dag
-    EventId: 2
-    Id: ${DAG}
-    Name: stable_ids
-    EventTimestamp: '*'
-    ContextStartedDetails: {}
-  - EventType: WaitStarted
-    SubType: Wait
-    EventId: 3
-    Id: ${SLOW}
-    Name: slow
-    ParentId: ${DAG}
-    EventTimestamp: '*'
-    WaitStartedDetails:
-      Duration: 2
-  - EventType: WaitStarted
-    SubType: Wait
-    EventId: 4
-    Id: ${FAST}
-    Name: fast
-    ParentId: ${DAG}
-    EventTimestamp: '*'
-    WaitStartedDetails:
-      Duration: 1
-  - EventType: InvocationCompleted
-    EventId: 5
-    EventTimestamp: '*'
-    InvocationCompletedDetails: {}
+Executions:
+  - Input:
+      slowSeconds: 2
+      fastSeconds: 1
+    ExpectedExecutionHistory:
+      - EventType: ContextStarted
+        SubType: Dag
+        EventId: 2
+        Id: ${DAG}
+        Name: stable_ids
+        EventTimestamp: '*'
+        ContextStartedDetails: {}
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 3
+        Id: ${SLOW}
+        Name: slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 2
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 4
+        Id: ${FAST}
+        Name: fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 1
+      - EventType: InvocationCompleted
+        EventId: 5
+        EventTimestamp: '*'
+        InvocationCompletedDetails: {}
+  - Input:
+      slowSeconds: 1
+      fastSeconds: 2
+    ExpectedExecutionHistory:
+      - EventType: ContextStarted
+        SubType: Dag
+        EventId: 2
+        Id: ${DAG}
+        Name: stable_ids
+        EventTimestamp: '*'
+        ContextStartedDetails: {}
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 3
+        Id: ${SLOW}
+        Name: slow
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 1
+      - EventType: WaitStarted
+        SubType: Wait
+        EventId: 4
+        Id: ${FAST}
+        Name: fast
+        ParentId: ${DAG}
+        EventTimestamp: '*'
+        WaitStartedDetails:
+          Duration: 2
+      - EventType: InvocationCompleted
+        EventId: 5
+        EventTimestamp: '*'
+        InvocationCompletedDetails: {}

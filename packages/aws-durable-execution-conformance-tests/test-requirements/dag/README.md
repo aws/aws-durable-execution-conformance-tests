@@ -4,6 +4,21 @@ This suite defines the history contracts for the experimental DAG API. The
 requirement files are language-neutral. Each SDK repository supplies handlers
 through its own conformance template.
 
+## Task API
+
+Each task uses the DAG context's public method for its operation. A handler names
+the operation and the task, for example "a step task fetch". The public methods
+cover step, wait, invoke, waitForCondition, runInChildContext, map, parallel,
+waitForCallback, and `dag` for a nested DAG. Method names follow each SDK's native operation
+names. Go uses package functions because Go methods cannot have type parameters.
+
+Each public method registers exactly one task. The task name is the operation
+name. The task adds no operation of its own. Do not use an internal registration
+path or an operation builder.
+
+Every operation callback takes `deps` first. This applies to tasks with no deps.
+An ordering-only dependency adds no entry to `deps`.
+
 ## Requirement IDs
 
 The suite uses the `13` prefix. The `10` prefix already belongs to the plugin
@@ -36,6 +51,10 @@ Most handlers return this JSON object:
 `skipReasons` maps a skipped task name to `RUN_IF_PREDICATE` or `TRIGGER_RULE`. It
 is empty when no task was skipped. `started` contains task names in registration
 order. A scenario can omit `started` or `values` when they do not add information.
+
+Handlers read task outcomes through the SDK's task-outcome accessor. TypeScript
+uses `tasks[name]`. Python uses `results[name]`. Java uses `getTask`. Go uses
+`TaskByName`. Rust uses `task`.
 
 ## Why every requirement is disabled
 
@@ -87,19 +106,25 @@ already exists. The runner warns about that stale state.
 
 Several requirements assert EventIds for start events. The DAG spec fixes those
 ids. When several tasks become ready at the same moment, the scheduler starts
-them in registration order, up to `maxConcurrency`. A task becomes ready when
-its last dependency reaches a terminal state. Completion order of concurrent
-tasks is not part of the contract. The requirements assert only the start events
-fixed by this rule.
+them in registration order, up to `maxConcurrency`. A DAG uses `maxConcurrency`
+40 when the handler omits it. An explicit value wins. `map` and `parallel` tasks
+keep their own default. A task becomes ready when its last dependency reaches a
+terminal state. Completion order of concurrent tasks is not part of the
+contract. The requirements assert only the start events fixed by this rule.
 
 ## Cross-run ID stability
 
-Requirements `13-3` and `13-4` use the same DAG with different completion
-orders. The task IDs must be equal for equal task names across the two runs.
-The current runner validates one execution at a time, so it cannot compare two
-history files. The files assert the initial task events and names. A later CI
-check must compare the saved history JSON for the two IDs.
+Requirement `13-3` runs the same handler twice with different completion orders.
+Requirement `13-4` is merged into `13-3`.
 
-Do not add `ExpectedEventCount` to these files yet. The runner on `main` does
-not implement that field. A separate runner change must add and test it before
-the requirements can use it.
+The two `Executions` entries set different wait durations. They share one
+placeholder scope. The wait task IDs bind in the first execution. The second
+execution must bind the same task IDs for the same task names. A difference fails
+the requirement.
+
+This requirement needs the runner change from PR #235. The runner on `main` does
+not support `Executions`.
+
+## Event counts
+
+The suite asserts no event counts (decision 13.6).

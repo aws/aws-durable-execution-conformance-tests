@@ -5,12 +5,12 @@ description: DAG large aggregate result is replayed after a later suspend
 optional: true
 handler: |
   Register a DAG named "largedag" with maxConcurrency 1 and tasks in this order:
-  produce, digest, finish. produce is a step that returns the 307200-byte ASCII
-  string made by repeating "0123456789". digest depends on produce and returns
-  {length, sha256} for that string. finish depends on digest and returns the same
-  object. After the DAG returns, call a 1-second wait outside the DAG. Return the
-  standard summary with digest and finish values. Do not return the large string
-  from the handler.
+  a step task "produce", a step task "digest", and a step task "finish". produce
+  returns the 307200-byte ASCII string made by repeating "0123456789". digest
+  depends on produce and returns {length, sha256} for that string. finish depends
+  on digest and returns the same object. After the DAG returns, call a 1-second
+  wait outside the DAG. Return the standard summary with digest and finish values.
+  Do not return the large string from the handler.
 invocations: |
   - The DAG result exceeds the checkpoint limit because it contains produce's
     result. The DAG container therefore checkpoints an envelope with counts,

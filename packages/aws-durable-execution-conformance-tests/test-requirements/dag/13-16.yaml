@@ -4,11 +4,11 @@
 description: DAG parallel task runs native branches under the task container
 optional: true
 handler: |
-  Register a DAG named "paralleldag". fan is a parallel task with branches named
-  "left" and "right" and maxConcurrency 1. Each branch runs one step. left
-  returns "L" and right returns "R". finish depends on fan, verifies the ordered
-  results are ["L", "R"], and returns "done". Return the standard summary with
-  the finish value.
+  Register a DAG named "paralleldag". Add a parallel task "fan" with branches
+  named "left" and "right" and maxConcurrency 1. Each branch runs one native step.
+  left returns "L" and right returns "R". Add a step task "finish" that depends on
+  fan, verifies the ordered results are ["L", "R"], and returns "done". Return the
+  standard summary with the finish value.
 invocations: |
   - The parallel task records a Parallel container under the DAG. Each branch has
     a ParallelBranch container under the parallel task. left runs before right
