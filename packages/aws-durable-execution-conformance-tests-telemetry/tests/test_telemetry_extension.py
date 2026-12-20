@@ -12,8 +12,11 @@ from typing import Any, ClassVar
 
 import pytest
 
+from aws_durable_execution_conformance_tests.app import _run_extension_validation
+from aws_durable_execution_conformance_tests.clients import AwsClients
 from aws_durable_execution_conformance_tests.cloudwatch import CloudWatchLogError
 from aws_durable_execution_conformance_tests.extensions import ValidationContext
+from aws_durable_execution_conformance_tests.validate import DescriptionResult
 from aws_durable_execution_conformance_tests_telemetry import extension as extension_module
 from aws_durable_execution_conformance_tests_telemetry.extension import TelemetryExtension
 
@@ -324,4 +327,36 @@ def test_validate_telemetry_region_mismatch(tmp_path: Path, retriever: type[_Fak
 def test_validate_telemetry_rejects_non_mapping_assertions(tmp_path: Path, retriever: type[_FakeRetriever]) -> None:
     errors = TelemetryExtension().validate_telemetry(_context(tmp_path, requirement={"TelemetryAssertions": []}))
     assert errors == ["TelemetryAssertions must be a mapping"]
+    assert retriever.calls == []
+
+
+@pytest.mark.parametrize("binding", [ARN, "bogus"])
+def test_core_checks_execution_arn_before_telemetry(
+    tmp_path: Path, retriever: type[_FakeRetriever], binding: str
+) -> None:
+    retriever.events = [_event(_record())]
+    requirement = tmp_path / "telemetry.yaml"
+    requirement.write_text(json.dumps(REQUIREMENT), encoding="utf-8")
+    result = _run_extension_validation(
+        result=DescriptionResult(
+            description_id="telemetry-1",
+            function_name="TelemetrySuccess",
+            passed=True,
+            execution_arn=ARN,
+            invocation_started_at_ms=1,
+            invocation_finished_at_ms=2,
+            placeholders={"EXECUTION_ARN": binding},
+        ),
+        hook=TelemetryExtension().validate_telemetry,
+        requirement_path=requirement,
+        args=_args(region="us-west-2", language="python", history_dir=str(tmp_path)),
+        aws_clients=AwsClients({"cloudformation": object(), "logs": object()}),
+    )
+    if binding == ARN:
+        assert result.passed, result.errors
+        assert retriever.calls
+        return
+    assert not result.passed
+    assert "EXECUTION_ARN" in result.errors[0]
+    assert "already bound" in result.errors[0]
     assert retriever.calls == []

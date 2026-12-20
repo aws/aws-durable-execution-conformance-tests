@@ -282,6 +282,12 @@ def launch(args: argparse.Namespace) -> int:
     if mapping_counts != Counter(requirements.keys()):
         raise ValueError(f"{template_path} must map every {SUITE} requirement exactly once")
 
+    # A later invalid case must not leave earlier executions running without a state file.
+    inputs = {
+        description_id: _resolved_input(load_yaml_file(str(requirements[description_id])), delay_seconds)
+        for _, description_id in mappings
+    }
+
     stack_name = f"{STACK_NAME_PREFIX}-{args.name}"
     build_dir = Path(args.build_dir) / stack_name
     profile = AdotExporterProfile()
@@ -325,11 +331,7 @@ def launch(args: argparse.Namespace) -> int:
     launched_at_ms = int(time.time() * 1000)
     with tempfile.TemporaryDirectory(prefix="otel-long-running-events-") as temp_dir:
         for function_name, description_id in mappings:
-            requirement = load_yaml_file(str(requirements[description_id]))
-            resolved_input, bindings = _resolved_input(
-                requirement,
-                delay_seconds,
-            )
+            resolved_input, bindings = inputs[description_id]
             event_path = Path(temp_dir) / f"{description_id}.json"
             event_path.write_text(
                 json.dumps({"Input": resolved_input}),
@@ -591,6 +593,12 @@ def _validate_terminal_execution(
         )
 
     if not errors:
+        try:
+            context.bind("EXECUTION_ARN", execution.execution_arn)
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    if not errors:
         validation_context = ValidationContext(
             description_id=execution.description_id,
             function_name=execution.function_name,
@@ -602,10 +610,7 @@ def _validate_terminal_execution(
             requirement=requirement,
             execution_history=history,
             output_dir=output_dir,
-            placeholders={
-                **match_result.resolved_placeholders,
-                "EXECUTION_ARN": execution.execution_arn,
-            },
+            placeholders=context.bindings,
             options=_otel_options(
                 state.language,
                 state.view,

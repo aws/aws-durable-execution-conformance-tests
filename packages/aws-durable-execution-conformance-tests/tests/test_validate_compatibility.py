@@ -202,3 +202,23 @@ def test_async_result_preserves_matched_service_history_without_final_refetch(
     assert result.placeholders["INVOKE1"] == "invoke-1"
     assert "Name" not in result.execution_history["Events"][3]
     assert client.reads == 1
+
+
+@pytest.mark.parametrize("asynchronous", [True, False])
+def test_reserved_execution_arn_fails_before_invocation(tmp_path: Path, asynchronous: bool) -> None:
+    requirement = tmp_path / "reserved.yaml"
+    requirement.write_text(
+        yaml.safe_dump({"Variables": {"EXECUTION_ARN": "bogus"}, "AsyncInvoke": asynchronous}),
+        encoding="utf-8",
+    )
+    invoker = Mock(spec=Invoker)
+    invoker.invoke.side_effect = invoker.invoke_async.side_effect = lambda *a, **kw: pytest.fail(
+        "unexpected invocation"
+    )
+    result = validate_description(
+        "fn", "reserved", str(requirement), invoker, str(tmp_path), "us-west-2", AwsClients({})
+    )
+    assert not result.passed
+    assert "EXECUTION_ARN" in result.errors[0]
+    assert "reserved" in result.errors[0]
+    assert not invoker.mock_calls

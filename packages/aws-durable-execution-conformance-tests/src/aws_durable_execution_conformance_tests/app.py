@@ -67,6 +67,7 @@ from aws_durable_execution_conformance_tests.validate import (
     parse_not_implemented,
     validate_description,
 )
+from aws_durable_execution_conformance_tests.variables import PlaceholderContext
 
 
 def _parse_parameter_override(value: str) -> tuple[str, str]:
@@ -631,6 +632,10 @@ def _run_extension_validation(
         requirement = load_yaml_file(str(requirement_path))
         if not isinstance(requirement, dict):
             raise ValueError("requirement YAML must contain a mapping")
+        placeholders = PlaceholderContext()
+        for name, value in result.placeholders.items():
+            placeholders.bind(name, value)
+        placeholders.bind("EXECUTION_ARN", result.execution_arn)
         context = ValidationContext(
             description_id=result.description_id,
             function_name=result.function_name,
@@ -642,10 +647,7 @@ def _run_extension_validation(
             requirement=requirement,
             execution_history=result.execution_history,
             output_dir=Path(args.history_dir),
-            placeholders={
-                **result.placeholders,
-                "EXECUTION_ARN": result.execution_arn,
-            },
+            placeholders=placeholders.bindings,
             options={key: value for key, value in vars(args).items() if not key.startswith("_")},
             aws_clients=aws_clients,
         )
