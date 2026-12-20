@@ -976,7 +976,16 @@ def validate_description(
 
     # --- Resolve variables and create placeholder context ---
     context: PlaceholderContext = PlaceholderContext()
-    context.resolve_variables(description_data.get("Variables"))
+    try:
+        context.resolve_variables(description_data.get("Variables"))
+    except ValueError as exc:
+        return DescriptionResult(
+            description_id=description_id,
+            function_name=function_name,
+            passed=False,
+            optional=is_optional,
+            errors=[str(exc)],
+        )
 
     # --- Check if this is an async test ---
     is_async: bool = bool(description_data.get("AsyncInvoke", False))

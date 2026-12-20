@@ -58,6 +58,10 @@ Test requirements use placeholders to handle values that vary between executions
 - **`${GEN_STR:N}`:** Generates a random alphanumeric string of length N. Used in the `Variables` section to create unique test inputs.
 - **Named variables (`${VAR_NAME}`):** Defined in the `Variables` section, substituted into `Input`, `ExpectedResult`, `CallbackActions`, and `ExpectedExecutionHistory` before validation.
 
+The runner reserves `EXECUTION_ARN` for the actual execution ARN supplied to
+extension validators. Declaring it in `Variables` fails the requirement before
+invocation. Use a different name for an input variable.
+
 An expected history event can require an exact field absence with `$absent`:
 
 ```yaml

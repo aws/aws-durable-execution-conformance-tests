@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 import yaml
 
+from aws_durable_execution_conformance_tests.clients import AwsClients
 from aws_durable_execution_conformance_tests_otel import long_running
 from aws_durable_execution_conformance_tests_otel.long_running import (
     CALLBACK_CASE,
@@ -407,6 +408,8 @@ def test_launch_retains_stack_after_a_failed_deployment_attempt(
     requirements = {
         description_id: tmp_path / f"{description_id}.yaml" for _function_name, description_id in EXPECTED_MAPPINGS
     }
+    for path in requirements.values():
+        path.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(long_running, "_requirement_cases", lambda: requirements)
     monkeypatch.setattr(long_running, "parse_function_descriptions", lambda _path: EXPECTED_MAPPINGS)
     monkeypatch.setattr(long_running, "AdotExporterProfile", _Profile)
@@ -418,6 +421,29 @@ def test_launch_retains_stack_after_a_failed_deployment_attempt(
 
     assert deleted == []
     assert configured_options[0].service_name == "custom-long-running-service"
+
+
+def test_launch_rejects_reserved_variable_in_later_case_before_deploy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    requirements = {"first": tmp_path / "first.yaml", "second": tmp_path / "second.yaml"}
+    requirements["first"].write_text("{}", encoding="utf-8")
+    requirements["second"].write_text("Variables: {EXECUTION_ARN: bogus}", encoding="utf-8")
+    monkeypatch.setattr(long_running, "_requirement_cases", lambda: requirements)
+    monkeypatch.setattr(long_running, "parse_function_descriptions", lambda _: [("A", "first"), ("B", "second")])
+    monkeypatch.setattr(long_running, "AdotExporterProfile", lambda: pytest.fail("unexpected deployment setup"))
+    args = argparse.Namespace(
+        language="python",
+        view="invocation",
+        delay_seconds=10,
+        state_file=str(tmp_path / "state.json"),
+        template="template.yaml",
+        name="reserved",
+        build_dir=str(tmp_path / "build"),
+    )
+
+    with pytest.raises(ValueError, match="EXECUTION_ARN"):
+        long_running.launch(args)
 
 
 def test_launch_rejects_duplicate_requirement_mappings(
@@ -991,3 +1017,26 @@ def test_short_run_retains_stack_after_poll_timeout(
         run_to_completion(args)
     assert cleanup_options == [False]
     assert deleted == []
+
+
+def test_saved_execution_arn_conflict_fails_before_otel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    args = _short_run_args(tmp_path)
+    _save_short_run_state(args)
+    requirement = tmp_path / "long.yaml"
+    requirement.write_text("TelemetryAssertions: {}", encoding="utf-8")
+    monkeypatch.setattr(long_running, "_validate_execution_result", lambda **_: [])
+    monkeypatch.setattr(
+        long_running.OtelExtension, "validate_telemetry", lambda *_: pytest.fail("unexpected validation")
+    )
+    entry = long_running._validate_terminal_execution(
+        state=RunState.load(Path(args.state_file)),
+        execution=ExecutionState("long", "fn", "arn:execution", 1, {"EXECUTION_ARN": "bogus"}),
+        history={"Events": []},
+        requirement_path=requirement,
+        clients=AwsClients({"lambda": object()}),
+        output_dir=tmp_path,
+        finished_at_ms=2,
+        backend="xray",
+    )
+    assert "EXECUTION_ARN" in entry.errors[0]
+    assert "already bound" in entry.errors[0]

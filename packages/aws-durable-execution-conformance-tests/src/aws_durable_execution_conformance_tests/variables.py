@@ -24,6 +24,9 @@ import string
 from secrets import choice
 from typing import Any
 
+# The runner supplies these bindings after invocation.
+RESERVED_PLACEHOLDERS = frozenset({"EXECUTION_ARN"})
+
 # Pattern for generator expressions: ${GEN_STR:length}
 _GEN_STR_PATTERN: re.Pattern[str] = re.compile(r"^\$\{GEN_STR:(\d+)\}$")
 
@@ -106,6 +109,9 @@ class PlaceholderContext:
         """
         if not variables:
             return
+
+        for name in RESERVED_PLACEHOLDERS.intersection(variables):
+            raise ValueError(f"Variable {name} is reserved by the conformance runner")
 
         for name, value in variables.items():
             if not isinstance(value, str):
