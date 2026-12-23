@@ -82,11 +82,26 @@ def test_deploy_passes_but_redacts_secret_parameters(
     assert "[REDACTED]" in result.output
 
 
+def test_sam_cli_error_limits_only_displayed_stdout() -> None:
+    tail = "x" * 4000
+    error = sam.SamCliError("sam deploy", 1, "failed", stdout=tail)
+    assert str(error).endswith(f"SAM CLI stdout:\n{tail}")
+
+    error = sam.SamCliError("sam deploy", 1, "failed", stdout="y" + tail)
+    assert str(error) == f"SAM CLI command failed (exit code 1): failed\nSAM CLI stdout (last 4000 characters):\n{tail}"
+    assert error.stdout == "y" + tail
+
+
 @pytest.mark.parametrize("stderr", ["", "Stack update failed: stderr-secret"])
-def test_failed_deploy_preserves_redacted_stdout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stderr: str) -> None:
+@pytest.mark.parametrize("long_output", [False, True])
+def test_failed_deploy_preserves_redacted_stdout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stderr: str, long_output: bool
+) -> None:
     template = tmp_path / "template.yaml"
     template.write_text("Resources: {}\n", encoding="utf-8")
     resource_failure = "CREATE_FAILED TestResource: access denied, stdout-secret"
+    if long_output:
+        resource_failure = "stdout-secret\n" + "event row\n" * 500 + resource_failure
 
     def run(command: list[str]) -> subprocess.CompletedProcess:
         if "build" in command:

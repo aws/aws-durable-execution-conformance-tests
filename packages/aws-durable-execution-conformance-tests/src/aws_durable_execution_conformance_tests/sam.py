@@ -54,12 +54,21 @@ def delete_stack(stack_name: str, region: str | None = None) -> bool:
 # region Exceptions
 
 
+_STDOUT_EXCERPT_LENGTH = 4000
+
+
 class SamCliError(Exception):
-    """Raised when a SAM CLI command exits with a non-zero exit code."""
+    """Raised when a SAM CLI command exits with a non-zero exit code.
+
+    The message shows only the tail of long output. Use stdout for the full text.
+    """
 
     def __init__(self, command: str, exit_code: int, stderr: str, *, stdout: str = ""):
         message = f"SAM CLI command failed (exit code {exit_code}): {stderr}"
-        if stdout:
+        if len(stdout) > _STDOUT_EXCERPT_LENGTH:
+            excerpt = stdout[-_STDOUT_EXCERPT_LENGTH:]
+            message += f"\nSAM CLI stdout (last {_STDOUT_EXCERPT_LENGTH} characters):\n{excerpt}"
+        elif stdout:
             message += f"\nSAM CLI stdout:\n{stdout}"
         super().__init__(message)
         self.command = command
